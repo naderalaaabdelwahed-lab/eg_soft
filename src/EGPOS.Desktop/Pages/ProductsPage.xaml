@@ -31,7 +31,7 @@
        <DataGridTextColumn Header="اسم المنتج" Binding="{Binding Name}" Width="2*"/>
        <DataGridTextColumn Header="الكود" Binding="{Binding Sku}" Width="*"/>
        <DataGridTextColumn Header="التصنيف" Binding="{Binding CategoryName}" Width="*"/>
-       <DataGridTextColumn Header="سعر البيع" Binding="{Binding SalePrice, StringFormat={}{0:N2} ج.م}" Width="*"/>
+       <DataGridTextColumn Header="سعر البيع (ج.م)" Binding="{Binding SalePrice, StringFormat={}{0:N2}}" Width="*"/>
        <DataGridTextColumn Header="الضريبة %" Binding="{Binding TaxRate}" Width="*"/>
        <DataGridTextColumn Header="الحالة" Binding="{Binding AvailabilityText}" Width="*"/>
       </DataGrid.Columns>
