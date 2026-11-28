@@ -42,16 +42,25 @@
       <Button Style="{StaticResource NavButton}" Content="الكاشير والمبيعات" Click="Sales_Click"/>
       <Button Style="{StaticResource NavButton}" Content="الطاولات والصالة" Click="Tables_Click"/>
       <Button Style="{StaticResource NavButton}" Content="شاشة المطبخ" Click="Kitchen_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="شاشة البار" Click="Bar_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الحجوزات الداخلية" Click="Reservations_Click"/>
       <TextBlock Text="إدارة الأصناف والمخزون" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
       <Button Style="{StaticResource NavButton}" Content="إدارة المنيو" Click="MenuManagement_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المنتجات" Click="Products_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المخزون" Click="Inventory_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المشتريات والموردين" Click="Purchases_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الوصفات والتجهيز" Click="Recipes_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="حركة المخزون" Click="StockMovement_Click"/>
       <TextBlock Text="الحسابات والعملاء" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
       <Button Style="{StaticResource NavButton}" Content="الفواتير" Click="Invoices_Click"/>
       <Button Style="{StaticResource NavButton}" Content="العملاء" Click="Customers_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المصروفات" Click="Expenses_Click"/>
       <Button Style="{StaticResource NavButton}" Content="الخزينة والورديات" Click="CashManagement_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الإغلاق اليومي" Click="DailyClosing_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الموظفون" Click="Employees_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="إدارة الموارد البشرية" Click="HR_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الصلاحيات" Click="Permissions_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الطابعات" Click="Printers_Click"/>
       <TextBlock Text="التقارير والإعدادات" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
       <Button Style="{StaticResource NavButton}" Content="التقارير" Click="Reports_Click"/>
       <Button Style="{StaticResource NavButton}" Content="الإعدادات" Click="Settings_Click"/>
