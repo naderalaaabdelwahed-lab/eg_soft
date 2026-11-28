@@ -1,5 +1,3 @@
-using EGPOS.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,18 +14,18 @@ if (string.IsNullOrWhiteSpace(configuredConnectionString))
 var connectionString = BuildNpgsqlConnectionString(configuredConnectionString);
 var parsedSettings = new NpgsqlConnectionStringBuilder(connectionString);
 
-builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// The existing Supabase schema is the source of truth. Do not auto-create parallel POS tables.
+// Supabase's existing public schema is the source of truth.
+// The API deliberately does not run EF migrations or create parallel POS tables.
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 
-    // Diagnostic endpoint deliberately excludes passwords and other secrets.
     app.MapGet("/api/diagnostics/connection", () => Results.Ok(new
     {
         source = envConnection is not null ? "EGPOS_DB_CONNECTION environment variable" : "appsettings configuration",
@@ -39,12 +37,11 @@ if (app.Environment.IsDevelopment())
         passwordPresent = !string.IsNullOrEmpty(parsedSettings.Password)
     }));
 
-    app.MapGet("/api/diagnostics/database-login", async (CancellationToken ct) =>
+    app.MapGet("/api/diagnostics/database-login", async (NpgsqlDataSource dataSource, CancellationToken ct) =>
     {
         try
         {
-            await using var connection = new NpgsqlConnection(connectionString);
-            await connection.OpenAsync(ct);
+            await using var connection = await dataSource.OpenConnectionAsync(ct);
             await using var command = new NpgsqlCommand("SELECT current_user, current_database()", connection);
             await using var reader = await command.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
@@ -62,25 +59,47 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.MapGet("/", () => "EGPOS API is running");
+app.MapGet("/", () => Results.Ok(new { application = "EG SOFT", service = "API", status = "running" }));
 
-app.MapGet("/api/health/database", async (AppDbContext db, ILogger<Program> logger, CancellationToken ct) =>
+app.MapGet("/api/health/database", async (NpgsqlDataSource dataSource, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
-        var tableCount = await db.Database.SqlQueryRaw<int>("""
-            SELECT COUNT(*)::int AS "Value"
-            FROM information_schema.tables
-            WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-            """).SingleAsync(ct);
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT
+                (SELECT COUNT(*)::int FROM information_schema.tables
+                 WHERE table_schema = 'public' AND table_type = 'BASE TABLE') AS table_count,
+                (SELECT COUNT(*)::int FROM public.products WHERE is_available = TRUE) AS active_products,
+                (SELECT COUNT(*)::int FROM public.menu_categories WHERE is_active = TRUE) AS active_categories,
+                (SELECT COUNT(*)::int FROM public.dining_tables WHERE is_active = TRUE) AS active_tables
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
 
-        return Results.Ok(new { status = "connected", database = "Supabase PostgreSQL", schema = "public", tables = tableCount });
+        return Results.Ok(new
+        {
+            status = "connected",
+            database = "Supabase PostgreSQL",
+            schema = "public",
+            tables = reader.GetInt32(0),
+            activeProducts = reader.GetInt32(1),
+            activeCategories = reader.GetInt32(2),
+            activeTables = reader.GetInt32(3)
+        });
     }
     catch (Exception ex)
     {
         logger.LogError(ex, "Supabase database health check failed.");
-        var detail = app.Environment.IsDevelopment() ? $"{ex.GetType().Name}: {ex.Message}" : "The API could not query the configured PostgreSQL database.";
-        return Results.Json(new { title = "Database connection failed", detail, status = StatusCodes.Status503ServiceUnavailable }, statusCode: 503);
+        var detail = app.Environment.IsDevelopment()
+            ? $"{ex.GetType().Name}: {ex.Message}"
+            : "The API could not query the configured PostgreSQL database.";
+        return Results.Json(new
+        {
+            title = "Database connection failed",
+            detail,
+            status = StatusCodes.Status503ServiceUnavailable
+        }, statusCode: 503);
     }
 });
 
