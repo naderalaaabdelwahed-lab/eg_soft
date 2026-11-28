@@ -27,6 +27,16 @@ public partial class SalesPage : Page
         UpdateCart();
     }
 
+    private void Management_Click(object sender, RoutedEventArgs e)
+    {
+        NavigationService?.Navigate(new DashboardPage());
+    }
+
+    private void RefreshTablesTotal_Click(object sender, RoutedEventArgs e)
+    {
+        TablesRefreshText.Text = $"آخر تحديث: {DateTime.Now:hh:mm tt}";
+    }
+
     private void OrderMode_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not string mode) return;
