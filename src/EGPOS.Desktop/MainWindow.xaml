@@ -15,12 +15,17 @@
     </Border>
     <StackPanel><TextBlock Text="القائمة الرئيسية" FontSize="11" Foreground="#9AA4B5" Margin="5,0,0,10"/>
      <Button Content="▦   لوحة التحكم" Tag="Dashboard" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}" Background="#EAF0FF" Foreground="#2457C5"/>
+     <Button Content="▧   إدارة المنيو" Tag="MenuManagement" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="▣   نقطة البيع والكاشير" Tag="Sales" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
+     <Button Content="▣   شاشات المطبخ والبار" Tag="Kitchen" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
+     <Button Content="▦   إدارة الترابيزات" Tag="Tables" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="▤   الفواتير والمبيعات" Tag="Invoices" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="▧   المنتجات والتصنيفات" Tag="Products" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="▥   المخزون والمشتريات" Tag="Inventory" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="♙   العملاء والموردون" Tag="Customers" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <TextBlock Text="الإدارة" FontSize="11" Foreground="#9AA4B5" Margin="5,22,0,8"/>
+     <Button Content="▤   المشتريات والتوريدات" Tag="Purchases" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
+     <Button Content="▣   الخزينة والورديات" Tag="CashManagement" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="▣   المصروفات والخزينة" Tag="Expenses" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="▤   التقارير" Tag="Reports" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
      <Button Content="⚙   الإعدادات والصلاحيات" Tag="Settings" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}"/>
