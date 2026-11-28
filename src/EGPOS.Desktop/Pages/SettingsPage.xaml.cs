@@ -36,7 +36,7 @@ public partial class SettingsPage : Page
             return;
         }
 
-        HallSettings.TableCount = count;
+        HallSettings.SaveTableCount(count);
         HallSettingsStatus.Foreground = System.Windows.Media.Brushes.SeaGreen;
         HallSettingsStatus.Text = $"تم حفظ عدد الطاولات: {count}. افتح شاشة الصالة لعرضها.";
     }
