@@ -28,10 +28,23 @@ app.UseHttpsRedirection();
 
 app.MapGet("/", () => "EGPOS API is running");
 
-app.MapGet("/api/health/database", async (AppDbContext db, CancellationToken cancellationToken) =>
+app.MapGet("/api/health/database", async (
+    AppDbContext db,
+    ILogger<Program> logger,
+    CancellationToken cancellationToken) =>
 {
     try
     {
+        var canConnect = await db.Database.CanConnectAsync(cancellationToken);
+
+        if (!canConnect)
+        {
+            return Results.Problem(
+                title: "Database connection failed",
+                detail: "PostgreSQL did not accept the connection.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
         var tableCount = await db.Database
             .SqlQueryRaw<int>("""
                 SELECT COUNT(*)::int AS "Value"
@@ -49,11 +62,17 @@ app.MapGet("/api/health/database", async (AppDbContext db, CancellationToken can
             tables = tableCount
         });
     }
-    catch
+    catch (Exception ex)
     {
+        logger.LogError(ex, "Supabase database health check failed.");
+
+        var detail = app.Environment.IsDevelopment()
+            ? $"{ex.GetType().Name}: {ex.Message}"
+            : "The API could not query the configured PostgreSQL database.";
+
         return Results.Problem(
             title: "Database connection failed",
-            detail: "The API could not query the configured PostgreSQL database.",
+            detail,
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
