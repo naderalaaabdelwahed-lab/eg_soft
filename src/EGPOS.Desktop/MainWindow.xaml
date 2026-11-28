@@ -11,7 +11,13 @@
      <StackPanel Margin="11,0,0,0" VerticalAlignment="Center"><TextBlock Text="EGPOS" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="نظام نقاط البيع" FontSize="11" Foreground="#7B879B"/></StackPanel>
     </StackPanel></StackPanel>
     <Border DockPanel.Dock="Bottom" Background="#F5F7FB" CornerRadius="10" Padding="12" Margin="0,15,0,0">
-     <StackPanel><TextBlock Text="حالة النظام" FontSize="12" FontWeight="SemiBold" Foreground="#344158"/><StackPanel Orientation="Horizontal" Margin="0,8,0,0"><Ellipse Width="8" Height="8" Fill="#22A06B"/><TextBlock Text="جاهز للعمل" FontSize="11" Foreground="#647188" Margin="7,0,0,0"/></StackPanel></StackPanel>
+     <StackPanel>
+      <TextBlock Text="حالة الاتصال" FontSize="12" FontWeight="SemiBold" Foreground="#344158"/>
+      <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+       <Ellipse x:Name="ConnectionStatusDot" Width="8" Height="8" Fill="#D97706"/>
+       <TextBlock x:Name="ConnectionStatusText" Text="جاري الاتصال بالخادم..." FontSize="11" Foreground="#647188" Margin="7,0,0,0"/>
+      </StackPanel>
+     </StackPanel>
     </Border>
     <StackPanel><TextBlock Text="القائمة الرئيسية" FontSize="11" Foreground="#9AA4B5" Margin="5,0,0,10"/>
      <Button Content="▦   لوحة التحكم" Tag="Dashboard" Click="Navigate_Click" Style="{StaticResource NavButtonStyle}" Background="#EAF0FF" Foreground="#2457C5"/>
