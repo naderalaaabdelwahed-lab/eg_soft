@@ -16,8 +16,18 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        MainFrame.Navigate(new Pages.SalesPage());
+        MainFrame.Navigate(new Pages.DashboardPage());
         Loaded += MainWindow_Loaded;
+    }
+
+    private void Dashboard_Click(object sender, RoutedEventArgs e)
+    {
+        MainFrame.Navigate(new Pages.DashboardPage());
+    }
+
+    private void Sales_Click(object sender, RoutedEventArgs e)
+    {
+        MainFrame.Navigate(new Pages.SalesPage());
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e) => await RefreshApiConnectionAsync();
