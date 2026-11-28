@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http.Json;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,16 +9,35 @@ namespace EGPOS.Desktop.Pages;
 
 public partial class SalesPage : Page
 {
-    private sealed class CartItem(string name, decimal price)
+    private sealed class CartItem(Guid productId, string name, decimal price)
     {
+        public Guid ProductId { get; } = productId;
         public string Name { get; } = name;
         public decimal Price { get; } = price;
         public int Quantity { get; set; } = 1;
     }
 
+    private sealed class ProductDto
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public decimal SalePrice { get; set; }
+        public Guid? CategoryId { get; set; }
+        public string? CategoryName { get; set; }
+    }
+
+    private sealed class CategoryDto
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public int SortOrder { get; set; }
+    }
+
     private readonly List<CartItem> _cart = [];
     private readonly ObservableCollection<OrderListRow> _orders = [];
-    private string _category = "الكل";
+    private string? _categoryId; 
+    private readonly List<ProductDto> _products = [];
+    private readonly List<CategoryDto> _categories = [];
     private string _orderMode = "الصالة";
     private string _paymentMode = "نقدي";
     private int _orderNumber = 1;
@@ -40,6 +60,7 @@ public partial class SalesPage : Page
         SalesToDate.SelectedDate = DateTime.Today;
         UpdateOrderMode();
         UpdateCart();
+        _ = LoadMenuAsync();
     }
 
     private void Management_Click(object sender, RoutedEventArgs e)
@@ -76,24 +97,123 @@ public partial class SalesPage : Page
         if (_orderMode == "المبيعات") LoadSalesSummary();
     }
 
+    private async Task LoadMenuAsync()
+    {
+        try
+        {
+            var products = await ApiSession.Client.GetFromJsonAsync<List<ProductDto>>("api/menu/products");
+            var categories = await ApiSession.Client.GetFromJsonAsync<List<CategoryDto>>("api/menu/categories");
+            _products.Clear();
+            _categories.Clear();
+            if (products is not null) _products.AddRange(products);
+            if (categories is not null) _categories.AddRange(categories);
+            RenderCategories();
+            RenderProducts();
+            MenuStatusText.Text = _products.Count == 0
+                ? "لا توجد منتجات متاحة للبيع في المنيو."
+                : $"تم تحميل {_products.Count} منتج من قاعدة البيانات.";
+        }
+        catch (HttpRequestException)
+        {
+            MenuStatusText.Text = "تعذر تحميل المنيو. تحقق من اتصال الخادم وصلاحية إدارة المنيو.";
+        }
+        catch (TaskCanceledException)
+        {
+            MenuStatusText.Text = "انتهت مهلة تحميل المنيو.";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            MenuStatusText.Text = "استجابة المنيو من الخادم غير صحيحة.";
+        }
+    }
+
+    private void RenderCategories()
+    {
+        CategoryPanel.Children.Clear();
+        AddCategoryButton("الكل", null);
+        foreach (var category in _categories)
+            AddCategoryButton(category.Name, category.Id.ToString());
+    }
+
+    private void AddCategoryButton(string name, string? categoryId)
+    {
+        var selected = _categoryId == categoryId;
+        var button = new Button
+        {
+            Content = name,
+            Tag = categoryId,
+            Padding = new Thickness(14, 8),
+            Margin = new Thickness(2),
+            Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : Brushes.WhiteSmoke,
+            Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120)),
+            BorderThickness = new Thickness(0)
+        };
+        button.Click += Category_Click;
+        CategoryPanel.Children.Add(button);
+    }
+
+    private void RenderProducts()
+    {
+        ProductsPanel.Children.Clear();
+        foreach (var product in _products)
+        {
+            var card = new StackPanel();
+            card.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(242, 246, 255)),
+                CornerRadius = new CornerRadius(8),
+                Height = 72,
+                Child = new TextBlock
+                {
+                    Text = "🍽️",
+                    FontSize = 30,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            });
+            card.Children.Add(new TextBlock
+            {
+                Text = product.Name,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)),
+                Margin = new Thickness(0, 9, 0, 4),
+                TextWrapping = TextWrapping.Wrap
+            });
+            card.Children.Add(new TextBlock
+            {
+                Text = $"{product.SalePrice:N2} ج.م",
+                Foreground = new SolidColorBrush(Color.FromRgb(36, 87, 197)),
+                FontWeight = FontWeights.Bold
+            });
+
+            var button = new Button
+            {
+                Style = (Style)FindResource("ProductButton"),
+                Tag = product,
+                Content = card
+            };
+            button.Click += Product_Click;
+            ProductsPanel.Children.Add(button);
+        }
+        FilterProducts();
+    }
+
     private void Product_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.Tag is not string data) return;
-        var parts = data.Split('|');
-        if (parts.Length != 3 || !decimal.TryParse(parts[1], CultureInfo.InvariantCulture, out var price)) return;
-        var existing = _cart.FirstOrDefault(x => x.Name == parts[0]);
-        if (existing is null) _cart.Add(new CartItem(parts[0], price));
+        if (sender is not Button { Tag: ProductDto product }) return;
+        var existing = _cart.FirstOrDefault(x => x.ProductId == product.Id);
+        if (existing is null) _cart.Add(new CartItem(product.Id, product.Name, product.SalePrice));
         else existing.Quantity++;
         UpdateCart();
     }
 
     private void Category_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.Tag is not string category) return;
-        _category = category;
+        if (sender is not Button button) return;
+        _categoryId = button.Tag as string;
         foreach (var item in CategoryPanel.Children.OfType<Button>())
         {
-            bool selected = Equals(item.Tag, category);
+            bool selected = Equals(item.Tag as string, _categoryId);
             item.Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : Brushes.WhiteSmoke;
             item.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
@@ -104,12 +224,14 @@ public partial class SalesPage : Page
 
     private void FilterProducts()
     {
+        if (SearchBox is null || ProductsPanel is null) return;
         var search = SearchBox.Text.Trim();
         foreach (var button in ProductsPanel.Children.OfType<Button>())
         {
-            var parts = (button.Tag as string ?? "").Split('|');
-            bool categoryMatch = _category == "الكل" || (parts.Length == 3 && parts[2] == _category);
-            bool searchMatch = search.Length == 0 || (parts.Length > 0 && parts[0].Contains(search, StringComparison.CurrentCultureIgnoreCase));
+            if (button.Tag is not ProductDto product) continue;
+            bool categoryMatch = _categoryId is null || product.CategoryId?.ToString() == _categoryId;
+            bool searchMatch = search.Length == 0 ||
+                product.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase);
             button.Visibility = categoryMatch && searchMatch ? Visibility.Visible : Visibility.Collapsed;
         }
     }

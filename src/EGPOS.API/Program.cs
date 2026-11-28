@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Net.Http.Json;
+using System.Threading.RateLimiting;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,9 +20,21 @@ var connectionString = BuildNpgsqlConnectionString(configuredConnectionString);
 var parsedSettings = new NpgsqlConnectionStringBuilder(connectionString);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddHttpClient("SupabaseAuth", client => client.BaseAddress = new Uri(supabaseUrl + "/"));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("auth-login", limiter =>
+    {
+        limiter.PermitLimit = 5;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+        limiter.AutoReplenishment = true;
+    });
+});
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -52,6 +66,50 @@ if (app.Environment.IsDevelopment())
         }
     });
 }
+
+app.MapPost("/api/auth/login", async (
+    LoginRequest input,
+    IHttpClientFactory clients,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(input.Email) ||
+        string.IsNullOrWhiteSpace(input.Password) ||
+        input.Email.Length > 320 ||
+        input.Password.Length > 1024)
+        return Results.BadRequest(new { message = "أدخل البريد الإلكتروني وكلمة المرور بشكل صحيح." });
+
+    using var authRequest = new HttpRequestMessage(HttpMethod.Post, "auth/v1/token?grant_type=password");
+    authRequest.Headers.Add("apikey", supabaseAnonKey);
+    authRequest.Content = JsonContent.Create(new
+    {
+        email = input.Email.Trim(),
+        password = input.Password
+    });
+
+    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
+    if (!authResponse.IsSuccessStatusCode)
+        return Results.Unauthorized();
+
+    using var authJson = await JsonDocument.ParseAsync(
+        await authResponse.Content.ReadAsStreamAsync(ct),
+        cancellationToken: ct);
+    var root = authJson.RootElement;
+    if (!root.TryGetProperty("access_token", out var accessTokenElement) ||
+        !root.TryGetProperty("refresh_token", out var refreshTokenElement) ||
+        string.IsNullOrWhiteSpace(accessTokenElement.GetString()) ||
+        string.IsNullOrWhiteSpace(refreshTokenElement.GetString()))
+        return Results.Unauthorized();
+
+    var expiresIn = root.TryGetProperty("expires_in", out var expiresElement) &&
+                    expiresElement.TryGetInt32(out var seconds) ? seconds : 3600;
+    return Results.Ok(new
+    {
+        accessToken = accessTokenElement.GetString(),
+        refreshToken = refreshTokenElement.GetString(),
+        expiresIn,
+        tokenType = "Bearer"
+    });
+}).RequireRateLimiting("auth-login");
 
 // All protected read endpoints resolve the Supabase Auth user and an explicit
 // organization + branch membership before querying tenant data.
@@ -300,6 +358,7 @@ static async Task<UserContext?> ResolveUserContextAsync(
 }
 
 sealed record UserContext(Guid OrganizationId, Guid BranchId);
+sealed record LoginRequest(string Email, string Password);
 
 
 static string BuildNpgsqlConnectionString(string value)

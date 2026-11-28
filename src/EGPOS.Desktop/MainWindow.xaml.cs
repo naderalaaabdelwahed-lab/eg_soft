@@ -8,52 +8,31 @@ namespace EGPOS.Desktop;
 
 public partial class MainWindow : Window
 {
-    private static readonly HttpClient ApiClient = new()
-    {
-        BaseAddress = CreateApiBaseAddress(),
-        Timeout = TimeSpan.FromSeconds(10)
-    };
-
-    private static Uri CreateApiBaseAddress()
-    {
-        var configuredAddress = Environment.GetEnvironmentVariable("EGPOS_API_BASE_URL");
-        var address = string.IsNullOrWhiteSpace(configuredAddress)
-            ? "http://localhost:5097/"
-            : configuredAddress.Trim();
-
-        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            throw new InvalidOperationException(
-                "EGPOS_API_BASE_URL must be an absolute HTTP or HTTPS URL.");
-        }
-
-        // Remote API traffic must be encrypted. Plain HTTP is allowed only for local development.
-        if (!uri.IsLoopback && uri.Scheme != Uri.UriSchemeHttps)
-        {
-            throw new InvalidOperationException(
-                "EGPOS_API_BASE_URL must use HTTPS when the API is not running on this computer.");
-        }
-
-        return uri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal)
-            ? uri
-            : new Uri(uri.AbsoluteUri + "/");
-    }
-
     public MainWindow()
     {
         InitializeComponent();
         MainFrame.Navigated += MainFrame_Navigated;
-        MainFrame.Navigate(new Pages.DashboardPage());
+        ShowLogin();
         Loaded += MainWindow_Loaded;
     }
 
     private void MainFrame_Navigated(object sender, NavigationEventArgs e)
     {
-        bool isPosScreen = e.Content is Pages.SalesPage;
-        MainSidebar.Visibility = isPosScreen ? Visibility.Collapsed : Visibility.Visible;
-        SidebarColumn.Width = isPosScreen ? new GridLength(0) : new GridLength(250);
-        MainFrame.Margin = isPosScreen ? new Thickness(0) : new Thickness(22);
+        bool hideSidebar = e.Content is Pages.SalesPage or Pages.LoginPage;
+        MainSidebar.Visibility = hideSidebar ? Visibility.Collapsed : Visibility.Visible;
+        SidebarColumn.Width = hideSidebar ? new GridLength(0) : new GridLength(250);
+        MainFrame.Margin = hideSidebar ? new Thickness(0) : new Thickness(22);
+    }
+
+    private void ShowLogin()
+    {
+        var loginPage = new Pages.LoginPage();
+        loginPage.LoginSucceeded += (_, _) =>
+        {
+            MainFrame.Navigate(new Pages.DashboardPage());
+            _ = RefreshApiConnectionAsync();
+        };
+        MainFrame.Navigate(loginPage);
     }
 
     private void Dashboard_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DashboardPage());
@@ -77,7 +56,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var response = await ApiClient.GetAsync("api/health/database");
+            using var response = await ApiSession.Client.GetAsync("api/health/database");
             if (!response.IsSuccessStatusCode)
             {
                 SetConnectionStatus("مشكلة في قاعدة البيانات", Color.FromRgb(217, 119, 6));
