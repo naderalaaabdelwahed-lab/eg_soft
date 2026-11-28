@@ -292,6 +292,61 @@ app.MapGet("/api/dining/tables", async (
     return Results.Ok(tables);
 });
 
+
+app.MapGet("/api/dining/areas", async (HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("SELECT id,name,sort_order,is_active FROM public.dining_areas WHERE organization_id=@org AND branch_id=@branch ORDER BY sort_order,name", connection);
+    command.Parameters.AddWithValue("org",context.OrganizationId); command.Parameters.AddWithValue("branch",context.BranchId);
+    var rows=new List<object>(); await using var reader=await command.ExecuteReaderAsync(ct);
+    while(await reader.ReadAsync(ct)) rows.Add(new { id=reader.GetGuid(0), name=reader.GetString(1), sortOrder=reader.GetInt32(2), isActive=reader.GetBoolean(3) });
+    return Results.Ok(rows);
+});
+
+app.MapPost("/api/dining/areas", async (HttpRequest request, AreaInput input, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
+    if(context is null) return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+    if(string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest(new {message="اسم المنطقة مطلوب"});
+    await using var connection=await dataSource.OpenConnectionAsync(ct);
+    await using var command=new NpgsqlCommand("INSERT INTO public.dining_areas(organization_id,branch_id,name,sort_order,is_active) VALUES(@org,@branch,@name,@sort,true) RETURNING id",connection);
+    command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("sort",input.SortOrder);
+    return Results.Ok(new { id=await command.ExecuteScalarAsync(ct), name=input.Name.Trim() });
+});
+
+app.MapPut("/api/dining/areas/{id:guid}", async (Guid id, AreaInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
+    if(context is null) return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+    await using var connection=await dataSource.OpenConnectionAsync(ct);
+    await using var command=new NpgsqlCommand("UPDATE public.dining_areas SET name=@name,sort_order=@sort,is_active=@active WHERE id=@id AND organization_id=@org AND branch_id=@branch",connection);
+    command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("sort",input.SortOrder);command.Parameters.AddWithValue("active",input.IsActive);
+    return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+
+app.MapPost("/api/dining/tables", async (TableInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
+    if(context is null) return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+    if(string.IsNullOrWhiteSpace(input.TableNumber)||input.Capacity<1) return Results.BadRequest(new {message="رقم الطاولة والسعة مطلوبان"});
+    await using var connection=await dataSource.OpenConnectionAsync(ct);
+    await using var command=new NpgsqlCommand("INSERT INTO public.dining_tables(area_id,table_number,capacity,status,is_active) SELECT a.id,@number,@capacity,'available',true FROM public.dining_areas a WHERE a.id=@area AND a.organization_id=@org AND a.branch_id=@branch AND a.is_active RETURNING id",connection);
+    command.Parameters.AddWithValue("area",input.AreaId);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);command.Parameters.AddWithValue("number",input.TableNumber.Trim());command.Parameters.AddWithValue("capacity",input.Capacity);
+    var result=await command.ExecuteScalarAsync(ct); return result is null?Results.NotFound():Results.Ok(new {id=result});
+});
+
+app.MapPut("/api/dining/tables/{id:guid}", async (Guid id, TableInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
+    if(context is null) return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+    await using var connection=await dataSource.OpenConnectionAsync(ct);
+    await using var command=new NpgsqlCommand("UPDATE public.dining_tables t SET area_id=@area,table_number=@number,capacity=@capacity,is_active=@active WHERE t.id=@id AND EXISTS(SELECT 1 FROM public.dining_areas a WHERE a.id=@area AND a.organization_id=@org AND a.branch_id=@branch)",connection);
+    command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("area",input.AreaId);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);command.Parameters.AddWithValue("number",input.TableNumber.Trim());command.Parameters.AddWithValue("capacity",input.Capacity);command.Parameters.AddWithValue("active",input.IsActive);
+    return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+
 app.MapGet("/api/dashboard/summary", async (
     HttpRequest request,
     IHttpClientFactory clients,
@@ -528,6 +583,6 @@ static string BuildNpgsqlConnectionString(string value)
     }.ConnectionString;
 }
 
-sealed record UserContext(Guid OrganizationId, Guid BranchId);
+sealed record UserContext(Guid OrganizationId, Guid BranchId);\nsealed record AreaInput(string Name, int SortOrder=0, bool IsActive=true);\nsealed record TableInput(Guid AreaId, string TableNumber, short Capacity=4, bool IsActive=true);
 sealed record LoginRequest(string Email, string Password);
 sealed record RefreshRequest(string RefreshToken);
