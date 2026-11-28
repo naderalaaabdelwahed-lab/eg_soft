@@ -35,6 +35,13 @@ public partial class MainWindow : Window
         MainFrame.Navigate(loginPage);
     }
 
+    private void Logout_Click(object sender, RoutedEventArgs e)
+    {
+        ApiSession.Logout();
+        ShowLogin();
+        SetConnectionStatus("تم تسجيل الخروج", Color.FromRgb(123, 135, 155));
+    }
+
     private void Dashboard_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DashboardPage());
     private void Sales_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.SalesPage());
     private void Tables_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.TablesPage());
