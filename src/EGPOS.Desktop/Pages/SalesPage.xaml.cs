@@ -101,8 +101,8 @@ public partial class SalesPage : Page
     {
         try
         {
-            var products = await ApiSession.Client.GetFromJsonAsync<List<ProductDto>>("api/menu/products");
-            var categories = await ApiSession.Client.GetFromJsonAsync<List<CategoryDto>>("api/menu/categories");
+            var products = await ApiSession.GetFromJsonAsync<List<ProductDto>>("api/menu/products");
+            var categories = await ApiSession.GetFromJsonAsync<List<CategoryDto>>("api/menu/categories");
             _products.Clear();
             _categories.Clear();
             if (products is not null) _products.AddRange(products);

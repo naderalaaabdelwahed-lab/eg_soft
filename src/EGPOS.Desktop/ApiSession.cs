@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net;
 using System.Text.Json;
 
 namespace EGPOS.Desktop;
@@ -15,6 +16,8 @@ public static class ApiSession
 
     public static bool IsAuthenticated => !string.IsNullOrWhiteSpace(AccessToken);
     public static string? AccessToken { get; private set; }
+    private static string? _refreshToken;
+    private static DateTimeOffset _expiresAt;
 
     public static async Task<(bool Success, string? Error)> LoginAsync(string email, string password)
     {
@@ -35,6 +38,12 @@ public static class ApiSession
                 return (false, "استجابة تسجيل الدخول غير مكتملة.");
 
             AccessToken = tokenElement.GetString();
+            _refreshToken = json.RootElement.TryGetProperty("refreshToken", out var refreshElement)
+                ? refreshElement.GetString()
+                : null;
+            var expiresIn = json.RootElement.TryGetProperty("expiresIn", out var expiryElement) &&
+                            expiryElement.TryGetInt32(out var seconds) ? seconds : 3600;
+            _expiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn);
             Client.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", AccessToken);
             return (true, null);
@@ -53,9 +62,75 @@ public static class ApiSession
         }
     }
 
+    public static async Task<T?> GetFromJsonAsync<T>(string requestUri)
+    {
+        await RefreshIfNeededAsync();
+        using var response = await Client.GetAsync(requestUri);
+        if (response.StatusCode == HttpStatusCode.Unauthorized && await RefreshAsync())
+        {
+            using var retry = await Client.GetAsync(requestUri);
+            retry.EnsureSuccessStatusCode();
+            return await retry.Content.ReadFromJsonAsync<T>();
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<T>();
+    }
+
+    private static async Task RefreshIfNeededAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_refreshToken) &&
+            DateTimeOffset.UtcNow >= _expiresAt.AddSeconds(-60))
+            await RefreshAsync();
+    }
+
+    private static async Task<bool> RefreshAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_refreshToken))
+            return false;
+
+        try
+        {
+            using var response = await Client.PostAsJsonAsync(
+                "api/auth/refresh",
+                new { refreshToken = _refreshToken });
+            if (!response.IsSuccessStatusCode)
+            {
+                Logout();
+                return false;
+            }
+
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+            if (!json.RootElement.TryGetProperty("accessToken", out var accessElement) ||
+                !json.RootElement.TryGetProperty("refreshToken", out var refreshElement) ||
+                string.IsNullOrWhiteSpace(accessElement.GetString()) ||
+                string.IsNullOrWhiteSpace(refreshElement.GetString()))
+            {
+                Logout();
+                return false;
+            }
+
+            AccessToken = accessElement.GetString();
+            _refreshToken = refreshElement.GetString();
+            var expiresIn = json.RootElement.TryGetProperty("expiresIn", out var expiryElement) &&
+                            expiryElement.TryGetInt32(out var seconds) ? seconds : 3600;
+            _expiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn);
+            Client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", AccessToken);
+            return true;
+        }
+        catch
+        {
+            Logout();
+            return false;
+        }
+    }
+
     public static void Logout()
     {
         AccessToken = null;
+        _refreshToken = null;
+        _expiresAt = DateTimeOffset.MinValue;
         Client.DefaultRequestHeaders.Authorization = null;
     }
 

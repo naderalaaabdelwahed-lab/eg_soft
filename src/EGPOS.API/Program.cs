@@ -115,6 +115,43 @@ app.MapPost("/api/auth/login", async (
     });
 }).RequireRateLimiting("auth-login");
 
+app.MapPost("/api/auth/refresh", async (
+    RefreshRequest input,
+    IHttpClientFactory clients,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(input.RefreshToken) || input.RefreshToken.Length > 4096)
+        return Results.BadRequest(new { message = "رمز الجلسة غير صالح." });
+
+    using var authRequest = new HttpRequestMessage(HttpMethod.Post, "auth/v1/token?grant_type=refresh_token");
+    authRequest.Headers.Add("apikey", supabaseAnonKey);
+    authRequest.Content = JsonContent.Create(new { refresh_token = input.RefreshToken });
+
+    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
+    if (!authResponse.IsSuccessStatusCode)
+        return Results.Unauthorized();
+
+    using var authJson = await JsonDocument.ParseAsync(
+        await authResponse.Content.ReadAsStreamAsync(ct),
+        cancellationToken: ct);
+    var root = authJson.RootElement;
+    if (!root.TryGetProperty("access_token", out var accessTokenElement) ||
+        !root.TryGetProperty("refresh_token", out var refreshTokenElement) ||
+        string.IsNullOrWhiteSpace(accessTokenElement.GetString()) ||
+        string.IsNullOrWhiteSpace(refreshTokenElement.GetString()))
+        return Results.Unauthorized();
+
+    var expiresIn = root.TryGetProperty("expires_in", out var expiresElement) &&
+                    expiresElement.TryGetInt32(out var seconds) ? seconds : 3600;
+    return Results.Ok(new
+    {
+        accessToken = accessTokenElement.GetString(),
+        refreshToken = refreshTokenElement.GetString(),
+        expiresIn,
+        tokenType = "Bearer"
+    });
+}).RequireRateLimiting("auth-login");
+
 // All protected read endpoints resolve the Supabase Auth user and an explicit
 // organization + branch membership before querying tenant data.
 app.MapGet("/api/menu/products", async (
@@ -388,3 +425,4 @@ static string BuildNpgsqlConnectionString(string value)
 
 sealed record UserContext(Guid OrganizationId, Guid BranchId);
 sealed record LoginRequest(string Email, string Password);
+sealed record RefreshRequest(string RefreshToken);

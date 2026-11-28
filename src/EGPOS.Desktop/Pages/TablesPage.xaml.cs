@@ -29,7 +29,7 @@ public partial class TablesPage : Page
     {
         try
         {
-            var result = await ApiSession.Client.GetFromJsonAsync<List<TableDto>>("api/dining/tables");
+            var result = await ApiSession.GetFromJsonAsync<List<TableDto>>("api/dining/tables");
             _tables.Clear();
             if (result is not null) _tables.AddRange(result);
             RenderTables();
