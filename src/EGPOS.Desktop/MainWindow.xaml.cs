@@ -10,9 +10,35 @@ public partial class MainWindow : Window
 {
     private static readonly HttpClient ApiClient = new()
     {
-        BaseAddress = new Uri("http://localhost:5097/"),
-        Timeout = TimeSpan.FromSeconds(6)
+        BaseAddress = CreateApiBaseAddress(),
+        Timeout = TimeSpan.FromSeconds(10)
     };
+
+    private static Uri CreateApiBaseAddress()
+    {
+        var configuredAddress = Environment.GetEnvironmentVariable("EGPOS_API_BASE_URL");
+        var address = string.IsNullOrWhiteSpace(configuredAddress)
+            ? "http://localhost:5097/"
+            : configuredAddress.Trim();
+
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidOperationException(
+                "EGPOS_API_BASE_URL must be an absolute HTTP or HTTPS URL.");
+        }
+
+        // Remote API traffic must be encrypted. Plain HTTP is allowed only for local development.
+        if (!uri.IsLoopback && uri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException(
+                "EGPOS_API_BASE_URL must use HTTPS when the API is not running on this computer.");
+        }
+
+        return uri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal)
+            ? uri
+            : new Uri(uri.AbsoluteUri + "/");
+    }
 
     public MainWindow()
     {

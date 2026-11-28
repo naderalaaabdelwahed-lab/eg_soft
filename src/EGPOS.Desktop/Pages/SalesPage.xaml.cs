@@ -140,11 +140,13 @@ public partial class SalesPage : Page
             return;
         }
 
-        MessageBox.Show($"تم تجهيز ملخص الطلب رقم #{_orderNumber:0000}\nالنوع: {_orderMode}\nالدفع: {_paymentMode}\nالإجمالي: {GetTotal():N2} ج.م\n\nهذه نسخة تجريبية؛ لم يتم حفظ فاتورة في قاعدة البيانات بعد.", "ملخص البيع", MessageBoxButton.OK, MessageBoxImage.Information);
-        _orderNumber++;
-        OrderNumberText.Text = $"#{_orderNumber:0000}";
-        _cart.Clear();
-        UpdateCart();
+        // Safety: this screen still uses sample products and has no persisted checkout endpoint.
+        // Never report a successful sale or clear the user's cart.
+        MessageBox.Show(
+            "إتمام البيع غير متاح حاليًا لأن شاشة الكاشير لم تُربط بعد بحفظ الفواتير في قاعدة البيانات.\n\nلم يتم تسجيل أي عملية بيع، وطلبك ما زال محفوظًا في السلة.",
+            "الحفظ غير متاح",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
     }
 
 
