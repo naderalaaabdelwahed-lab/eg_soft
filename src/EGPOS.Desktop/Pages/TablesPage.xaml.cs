@@ -6,7 +6,7 @@ namespace EGPOS.Desktop.Pages;
 
 public partial class TablesPage : Page
 {
-    private int _tablesCount = 12;
+    private int _tablesCount = HallSettings.TableCount;
 
     public TablesPage()
     {
@@ -14,23 +14,9 @@ public partial class TablesPage : Page
         RenderTables();
     }
 
-    private void IncreaseTables_Click(object sender, RoutedEventArgs e)
-    {
-        if (_tablesCount >= 100) return;
-        _tablesCount++;
-        RenderTables();
-    }
-
-    private void DecreaseTables_Click(object sender, RoutedEventArgs e)
-    {
-        if (_tablesCount <= 1) return;
-        _tablesCount--;
-        RenderTables();
-    }
-
     private void RenderTables()
     {
-        TablesCountText.Text = _tablesCount.ToString();
+        _tablesCount = HallSettings.TableCount;
         SummaryTablesCount.Text = _tablesCount.ToString();
 
         TablesGrid.Children.Clear();
