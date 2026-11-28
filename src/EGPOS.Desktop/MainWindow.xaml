@@ -1,7 +1,7 @@
 <Window x:Class="EGPOS.Desktop.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="EGPOS - نظام إدارة نقاط البيع" Height="900" Width="1440" MinHeight="720" MinWidth="1120"
+ Title="EG SOFT - نظام إدارة نقاط البيع" Height="900" Width="1440" MinHeight="720" MinWidth="1120"
  WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="#F3F5F9" FlowDirection="RightToLeft" FontFamily="Segoe UI">
  <Window.Resources>
   <Style x:Key="NavButton" TargetType="Button">
@@ -23,7 +23,7 @@
   <Border x:Name="MainSidebar" Grid.Column="0" Background="#17243B">
    <DockPanel LastChildFill="True">
     <StackPanel DockPanel.Dock="Top" Margin="20,25,20,20">
-     <TextBlock Text="EGPOS" FontSize="27" FontWeight="Bold" Foreground="White"/>
+     <TextBlock Text="EG SOFT" FontSize="27" FontWeight="Bold" Foreground="White"/>
      <TextBlock Text="نظام إدارة نقاط البيع" FontSize="12" Foreground="#AAB8D0" Margin="0,5,0,0"/>
     </StackPanel>
     <Border DockPanel.Dock="Bottom" BorderBrush="#34445F" BorderThickness="0,1,0,0" Padding="16" Margin="12,0">
@@ -32,7 +32,7 @@
        <Ellipse x:Name="ConnectionStatusDot" Width="9" Height="9" Fill="#D97706" Margin="0,0,8,0"/>
        <TextBlock x:Name="ConnectionStatusText" Text="جاري فحص الاتصال..." Foreground="#DCE5F3" FontSize="11"/>
       </StackPanel>
-      <TextBlock Text="EGPOS © 2026" Foreground="#8292AD" FontSize="10" Margin="0,12,0,0"/>
+      <TextBlock Text="EG SOFT © 2026" Foreground="#8292AD" FontSize="10" Margin="0,12,0,0"/>
      </StackPanel>
     </Border>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
