@@ -121,7 +121,10 @@ public partial class SalesPage : Page
     private void UpdateCart()
     {
         CartPanel.Children.Clear();
-        EmptyCartText.Visibility = _cart.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_cart.Count == 0)
+        {
+            CartPanel.Children.Add(new TextBlock { Text = "السلة فارغة — اختار منتجات من المنيو", Foreground = new SolidColorBrush(Color.FromRgb(154, 164, 181)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 35, 0, 0) });
+        }
         foreach (var item in _cart)
         {
             var row = new Grid { Margin = new Thickness(0, 7, 0, 7) };
