@@ -463,7 +463,7 @@ static async Task<UserContext?> ResolveUserContextAsync(
 
     await using var connection = await dataSource.OpenConnectionAsync(ct);
     await using var command = new NpgsqlCommand("""
-        SELECT u.organization_id, ur.branch_id
+        SELECT DISTINCT u.organization_id, ur.branch_id
         FROM public.app_users u
         JOIN public.user_roles ur ON ur.user_id = u.id
         JOIN public.roles r
