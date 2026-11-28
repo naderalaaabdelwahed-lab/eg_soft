@@ -292,6 +292,45 @@ app.MapGet("/api/dining/tables", async (
     return Results.Ok(tables);
 });
 
+app.MapGet("/api/dashboard/summary", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    NpgsqlDataSource dataSource,
+    CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "dashboard.view", ct);
+    if (context is null)
+        return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT
+            COALESCE(SUM(i.total_amount) FILTER (WHERE i.status <> 'cancelled'), 0) AS sales_today,
+            COUNT(*) FILTER (WHERE i.status <> 'cancelled') AS invoice_count,
+            COALESCE(AVG(i.total_amount) FILTER (WHERE i.status <> 'cancelled'), 0) AS average_invoice,
+            (SELECT COUNT(*)::int
+             FROM public.products p
+             WHERE p.organization_id = @organization_id AND p.is_available = TRUE) AS active_products
+        FROM public.sales_invoices i
+        WHERE i.organization_id = @organization_id
+          AND i.branch_id = @branch_id
+          AND i.issued_at >= ((now() AT TIME ZONE 'Africa/Cairo')::date::timestamp AT TIME ZONE 'Africa/Cairo')
+          AND i.issued_at < (((now() AT TIME ZONE 'Africa/Cairo')::date + 1)::timestamp AT TIME ZONE 'Africa/Cairo')
+        """, connection);
+    command.Parameters.AddWithValue("organization_id", context.OrganizationId);
+    command.Parameters.AddWithValue("branch_id", context.BranchId);
+
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    await reader.ReadAsync(ct);
+    return Results.Ok(new
+    {
+        salesToday = reader.GetDecimal(0),
+        invoiceCount = reader.GetInt64(1),
+        averageInvoice = reader.GetDecimal(2),
+        activeProducts = reader.GetInt32(3)
+    });
+});
+
 app.UseHttpsRedirection();
 app.MapGet("/", () => Results.Ok(new { application = "EG SOFT", service = "API", status = "running" }));
 
