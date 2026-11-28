@@ -477,7 +477,7 @@ public partial class SalesPage : Page
         HallOrderTitle.Text = _selectedHallTable is null ? "طلب الطاولة" : $"طلب الطاولة رقم {_selectedHallTable.TableNumber}";
         HallOrderHint.Text = _selectedHallTable is null ? "اختار طاولة لعرض الطلب" : $"المنطقة: {_selectedHallTable.AreaName} — السعة: {_selectedHallTable.Capacity}";
         HallPreviewPanel.Children.Clear();
-        var items = _selectedHallTable is not null && _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : [];
+        List<CartItem> items = _selectedHallTable is not null && _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : new List<CartItem>();
         if (items.Count == 0)
         {
             HallPreviewPanel.Children.Add(new TextBlock { Text = "لا يوجد طلب محلي على هذه الطاولة. ضغطتان على الطاولة لبدء الطلب.", Foreground = new SolidColorBrush(Color.FromRgb(135,146,165)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12,25,12,25), TextWrapping = TextWrapping.Wrap });
