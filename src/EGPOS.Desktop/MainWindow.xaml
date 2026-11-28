@@ -19,8 +19,8 @@
   </Style>
  </Window.Resources>
  <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <Border Grid.Column="0" Background="#17243B">
+  <Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="250"/><ColumnDefinition x:Name="ContentColumn" Width="*"/></Grid.ColumnDefinitions>
+  <Border x:Name="MainSidebar" Grid.Column="0" Background="#17243B">
    <DockPanel LastChildFill="True">
     <StackPanel DockPanel.Dock="Top" Margin="20,25,20,20">
      <TextBlock Text="EGPOS" FontSize="27" FontWeight="Bold" Foreground="White"/>
