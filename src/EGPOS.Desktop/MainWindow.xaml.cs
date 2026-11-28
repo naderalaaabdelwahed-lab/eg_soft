@@ -10,6 +10,8 @@ public partial class MainWindow : Window
   if(sender is not Button b || b.Tag is not string p) return;
   Page? page=p switch {
    "Dashboard"=>new Pages.DashboardPage(),"Sales"=>new Pages.SalesPage(),
+   "MenuManagement"=>new Pages.MenuManagementPage(),"Kitchen"=>new Pages.KitchenPage(),"Tables"=>new Pages.TablesPage(),
+   "Purchases"=>new Pages.PurchasesPage(),"CashManagement"=>new Pages.CashManagementPage(),
    "Invoices"=>new Pages.InvoicesPage(),"Products"=>new Pages.ProductsPage(),
    "Inventory"=>new Pages.InventoryPage(),"Customers"=>new Pages.CustomersPage(),
    "Expenses"=>new Pages.ExpensesPage(),"Reports"=>new Pages.ReportsPage(),
