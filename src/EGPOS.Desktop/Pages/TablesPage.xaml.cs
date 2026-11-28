@@ -10,6 +10,7 @@ public partial class TablesPage : Page
 {
     private sealed class TableDto
     {
+        public TableDto() { }
         public Guid Id { get; set; }
         public string TableNumber { get; set; } = string.Empty;
         public short Capacity { get; set; }

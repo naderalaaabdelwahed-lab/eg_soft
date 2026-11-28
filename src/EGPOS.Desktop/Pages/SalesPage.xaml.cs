@@ -20,6 +20,7 @@ public partial class SalesPage : Page
 
     private sealed class ProductDto
     {
+        public ProductDto() { }
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public decimal SalePrice { get; set; }
@@ -29,6 +30,7 @@ public partial class SalesPage : Page
 
     private sealed class CategoryDto
     {
+        public CategoryDto() { }
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public int SortOrder { get; set; }
@@ -36,6 +38,7 @@ public partial class SalesPage : Page
 
     private sealed class TableSummaryDto
     {
+        public TableSummaryDto() { }
         public Guid Id { get; set; }
         public string TableNumber { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;

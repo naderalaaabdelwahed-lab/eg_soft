@@ -7,6 +7,7 @@ public partial class DashboardPage : Page
 {
     private sealed class DashboardSummaryDto
     {
+        public DashboardSummaryDto() { }
         public decimal SalesToday { get; set; }
         public long InvoiceCount { get; set; }
         public decimal AverageInvoice { get; set; }
