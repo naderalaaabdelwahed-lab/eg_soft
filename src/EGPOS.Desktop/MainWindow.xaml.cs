@@ -20,15 +20,20 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
     }
 
-    private void Dashboard_Click(object sender, RoutedEventArgs e)
-    {
-        MainFrame.Navigate(new Pages.DashboardPage());
-    }
-
-    private void Sales_Click(object sender, RoutedEventArgs e)
-    {
-        MainFrame.Navigate(new Pages.SalesPage());
-    }
+    private void Dashboard_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DashboardPage());
+    private void Sales_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.SalesPage());
+    private void Tables_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.TablesPage());
+    private void Kitchen_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.KitchenPage());
+    private void MenuManagement_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.MenuManagementPage());
+    private void Products_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ProductsPage());
+    private void Inventory_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.InventoryPage());
+    private void Purchases_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.PurchasesPage());
+    private void Invoices_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.InvoicesPage());
+    private void Customers_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.CustomersPage());
+    private void Expenses_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ExpensesPage());
+    private void CashManagement_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.CashManagementPage());
+    private void Reports_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ReportsPage());
+    private void Settings_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.SettingsPage());
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e) => await RefreshApiConnectionAsync();
 
@@ -46,10 +51,9 @@ public partial class MainWindow : Window
             using var json = await JsonDocument.ParseAsync(stream);
             var status = json.RootElement.TryGetProperty("status", out var value) ? value.GetString() : null;
             if (string.Equals(status, "connected", StringComparison.OrdinalIgnoreCase))
-            {
                 SetConnectionStatus("متصل بقاعدة البيانات", Color.FromRgb(34, 160, 107));
-            }
-            else SetConnectionStatus("تعذر التحقق من قاعدة البيانات", Color.FromRgb(217, 119, 6));
+            else
+                SetConnectionStatus("تعذر التحقق من قاعدة البيانات", Color.FromRgb(217, 119, 6));
         }
         catch (HttpRequestException) { SetConnectionStatus("الـ API غير متصل", Color.FromRgb(220, 70, 70)); }
         catch (TaskCanceledException) { SetConnectionStatus("انتهت مهلة الاتصال", Color.FromRgb(220, 70, 70)); }
