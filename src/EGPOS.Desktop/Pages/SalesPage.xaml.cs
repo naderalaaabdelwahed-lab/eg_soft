@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http;
 using System.Net.Http.Json;
 using System.Collections.ObjectModel;
 using System.Windows;
@@ -40,7 +41,6 @@ public partial class SalesPage : Page
     private readonly List<CategoryDto> _categories = [];
     private string _orderMode = "الصالة";
     private string _paymentMode = "نقدي";
-    private int _orderNumber = 1;
 
     private sealed class OrderListRow
     {
@@ -142,7 +142,7 @@ public partial class SalesPage : Page
         {
             Content = name,
             Tag = categoryId,
-            Padding = new Thickness(14, 8),
+            Padding = new Thickness(14, 8, 14, 8),
             Margin = new Thickness(2),
             Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : Brushes.WhiteSmoke,
             Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120)),
