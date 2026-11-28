@@ -57,6 +57,19 @@ public sealed class InitialPosSchema : Migration
                 PRIMARY KEY ("UserId", "PermissionCode")
             );
 
+            INSERT INTO pos_permissions ("Code", "Name") VALUES
+                ('salesView', 'عرض تقارير المبيعات'),
+                ('discountApply', 'تطبيق الخصومات'),
+                ('itemsRemove', 'حذف أو تقليل الأصناف'),
+                ('tableEmpty', 'إفراغ طاولة'),
+                ('tableTransfer', 'نقل طاولة كاملة'),
+                ('itemsTransfer', 'نقل أصناف بين الطاولات'),
+                ('tableMerge', 'دمج الطاولات'),
+                ('orderFinish', 'إنهاء الطلب وتحصيل الدفع'),
+                ('receiptPrint', 'طباعة الفاتورة'),
+                ('canCloseDay', 'إغلاق يوم العمل')
+            ON CONFLICT ("Code") DO NOTHING;
+
             CREATE TABLE IF NOT EXISTS pos_products (
                 "Id" uuid PRIMARY KEY,
                 "CategoryId" uuid NULL REFERENCES pos_categories ("Id") ON DELETE SET NULL,
