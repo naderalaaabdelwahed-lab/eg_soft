@@ -21,12 +21,7 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Apply additive POS schema migrations before serving requests.
-await using (var scope = app.Services.CreateAsyncScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
-}
+// The existing Supabase schema is the source of truth. Do not auto-create parallel POS tables.
 
 if (app.Environment.IsDevelopment())
 {
