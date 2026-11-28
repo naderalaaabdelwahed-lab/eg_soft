@@ -152,6 +152,23 @@ app.MapPost("/api/auth/refresh", async (
     });
 }).RequireRateLimiting("auth-login");
 
+app.MapPost("/api/auth/logout", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    CancellationToken ct) =>
+{
+    if (!HasBearerToken(request) ||
+        !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var authorization))
+        return Results.Unauthorized();
+
+    using var authRequest = new HttpRequestMessage(HttpMethod.Post, "auth/v1/logout");
+    authRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authorization.Parameter);
+    authRequest.Headers.Add("apikey", supabaseAnonKey);
+
+    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
+    return authResponse.IsSuccessStatusCode ? Results.NoContent() : Results.Unauthorized();
+});
+
 // All protected read endpoints resolve the Supabase Auth user and an explicit
 // organization + branch membership before querying tenant data.
 app.MapGet("/api/menu/products", async (
@@ -278,39 +295,31 @@ app.MapGet("/api/dining/tables", async (
 app.UseHttpsRedirection();
 app.MapGet("/", () => Results.Ok(new { application = "EG SOFT", service = "API", status = "running" }));
 
-app.MapGet("/api/health/database", async (NpgsqlDataSource dataSource, ILogger<Program> logger, CancellationToken ct) =>
+app.MapGet("/api/health/database", async (
+    NpgsqlDataSource dataSource,
+    ILogger<Program> logger,
+    CancellationToken ct) =>
 {
     try
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = new NpgsqlCommand("""
-            SELECT
-                (SELECT COUNT(*)::int FROM information_schema.tables
-                 WHERE table_schema = 'public' AND table_type = 'BASE TABLE') AS table_count,
-                (SELECT COUNT(*)::int FROM public.products WHERE is_available = TRUE) AS active_products,
-                (SELECT COUNT(*)::int FROM public.menu_categories WHERE is_active = TRUE) AS active_categories,
-                (SELECT COUNT(*)::int FROM public.dining_tables WHERE is_active = TRUE) AS active_tables
-            """, connection);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        await reader.ReadAsync(ct);
-        return Results.Ok(new
-        {
-            status = "connected",
-            database = "Supabase PostgreSQL",
-            schema = "public",
-            tables = reader.GetInt32(0),
-            activeProducts = reader.GetInt32(1),
-            activeCategories = reader.GetInt32(2),
-            activeTables = reader.GetInt32(3)
-        });
+        await using var command = new NpgsqlCommand("SELECT 1", connection);
+        await command.ExecuteScalarAsync(ct);
+        return Results.Ok(new { status = "connected" });
     }
     catch (Exception ex)
     {
         logger.LogError(ex, "Supabase database health check failed.");
-        var detail = app.Environment.IsDevelopment()
-            ? $"{ex.GetType().Name}: {ex.Message}"
-            : "The API could not query the configured PostgreSQL database.";
-        return Results.Json(new { title = "Database connection failed", detail, status = StatusCodes.Status503ServiceUnavailable }, statusCode: 503);
+        return Results.Json(
+            new
+            {
+                title = "Database connection failed",
+                detail = app.Environment.IsDevelopment()
+                    ? $"{ex.GetType().Name}: {ex.Message}"
+                    : "The API could not query the configured database.",
+                status = StatusCodes.Status503ServiceUnavailable
+            },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
 

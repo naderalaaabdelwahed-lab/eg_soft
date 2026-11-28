@@ -126,6 +126,24 @@ public static class ApiSession
         }
     }
 
+    public static async Task LogoutAsync()
+    {
+        try
+        {
+            await RefreshIfNeededAsync();
+            if (!string.IsNullOrWhiteSpace(AccessToken))
+                using (await Client.PostAsync("api/auth/logout", null)) { }
+        }
+        catch
+        {
+            // Always clear local credentials even if the network is unavailable.
+        }
+        finally
+        {
+            Logout();
+        }
+    }
+
     public static void Logout()
     {
         AccessToken = null;

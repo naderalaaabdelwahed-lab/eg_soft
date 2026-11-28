@@ -35,9 +35,9 @@ public partial class MainWindow : Window
         MainFrame.Navigate(loginPage);
     }
 
-    private void Logout_Click(object sender, RoutedEventArgs e)
+    private async void Logout_Click(object sender, RoutedEventArgs e)
     {
-        ApiSession.Logout();
+        await ApiSession.LogoutAsync();
         ShowLogin();
         SetConnectionStatus("تم تسجيل الخروج", Color.FromRgb(123, 135, 155));
     }
