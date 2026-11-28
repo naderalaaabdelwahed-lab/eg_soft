@@ -34,6 +34,15 @@ public partial class MainWindow : Window
     private void Sales_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.SalesPage());
     private void Tables_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.TablesPage());
     private void Kitchen_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.KitchenPage());
+    private void Bar_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("شاشة البار", "طلبات ومتابعة تجهيز المشروبات ومحطة البار."));
+    private void Reservations_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("الحجوزات الداخلية", "إدارة حجوزات المطعم ومتابعة حالة الحجز."));
+    private void Recipes_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("الوصفات والتجهيز", "وصفات الأصناف ومكونات التحضير وربطها بالمخزون."));
+    private void StockMovement_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("حركة المخزون", "متابعة عمليات الإضافة والصرف والتحويل والتسوية."));
+    private void DailyClosing_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("الإغلاق اليومي", "مراجعة مبيعات اليوم والمدفوعات والمصروفات وإغلاق اليوم."));
+    private void Employees_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("الموظفون", "ملفات الموظفين وبياناتهم ومتابعة حالة الحساب."));
+    private void HR_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("الموارد البشرية", "الحضور والانصراف والرواتب والإجازات."));
+    private void Permissions_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("الصلاحيات", "إدارة المستخدمين والأدوار والصلاحيات."));
+    private void Printers_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ModulePage("الطابعات", "إعداد طابعات الفواتير ومحطات تجهيز الطلبات."));
     private void MenuManagement_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.MenuManagementPage());
     private void Products_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ProductsPage());
     private void Inventory_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.InventoryPage());
