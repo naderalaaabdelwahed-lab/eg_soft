@@ -35,18 +35,6 @@ app.MapGet("/api/health/database", async (
 {
     try
     {
-        var canConnect = await db.Database.CanConnectAsync(cancellationToken);
-
-        if (!canConnect)
-        {
-            return Results.Json(new
-            {
-                title = "Database connection failed",
-                detail = "PostgreSQL did not accept the connection.",
-                status = StatusCodes.Status503ServiceUnavailable
-            }, statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
         var tableCount = await db.Database
             .SqlQueryRaw<int>("""
                 SELECT COUNT(*)::int AS "Value"
