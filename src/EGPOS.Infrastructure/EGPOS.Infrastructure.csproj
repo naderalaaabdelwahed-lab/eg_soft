@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\EGPOS.Domain\EGPOS.Domain.csproj" />
     <ProjectReference Include="..\EGPOS.Application\EGPOS.Application.csproj" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
   </ItemGroup>
 
   <PropertyGroup>
