@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Navigation;
 
 namespace EGPOS.Desktop;
 
@@ -16,8 +17,17 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        MainFrame.Navigated += MainFrame_Navigated;
         MainFrame.Navigate(new Pages.DashboardPage());
         Loaded += MainWindow_Loaded;
+    }
+
+    private void MainFrame_Navigated(object sender, NavigationEventArgs e)
+    {
+        bool isPosScreen = e.Content is Pages.SalesPage;
+        MainSidebar.Visibility = isPosScreen ? Visibility.Collapsed : Visibility.Visible;
+        SidebarColumn.Width = isPosScreen ? new GridLength(0) : new GridLength(250);
+        MainFrame.Margin = isPosScreen ? new Thickness(0) : new Thickness(22);
     }
 
     private void Dashboard_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DashboardPage());
