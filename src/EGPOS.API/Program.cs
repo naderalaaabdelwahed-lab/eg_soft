@@ -123,7 +123,7 @@ app.MapGet("/api/menu/products", async (
     NpgsqlDataSource dataSource,
     CancellationToken ct) =>
 {
-    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "menu.manage", ct);
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
     if (context is null)
         return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
 
@@ -167,7 +167,7 @@ app.MapGet("/api/menu/categories", async (
     NpgsqlDataSource dataSource,
     CancellationToken ct) =>
 {
-    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "menu.manage", ct);
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
     if (context is null)
         return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
 

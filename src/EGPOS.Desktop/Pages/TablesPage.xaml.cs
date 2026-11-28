@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -6,25 +7,102 @@ namespace EGPOS.Desktop.Pages;
 
 public partial class TablesPage : Page
 {
-    private int _tablesCount = HallSettings.TableCount;
+    private sealed class TableDto
+    {
+        public Guid Id { get; set; }
+        public string TableNumber { get; set; } = string.Empty;
+        public short Capacity { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public Guid AreaId { get; set; }
+        public string AreaName { get; set; } = string.Empty;
+    }
+
+    private readonly List<TableDto> _tables = [];
 
     public TablesPage()
     {
         InitializeComponent();
-        RenderTables();
+        _ = LoadTablesAsync();
+    }
+
+    private async Task LoadTablesAsync()
+    {
+        try
+        {
+            var result = await ApiSession.Client.GetFromJsonAsync<List<TableDto>>("api/dining/tables");
+            _tables.Clear();
+            if (result is not null) _tables.AddRange(result);
+            RenderTables();
+        }
+        catch (HttpRequestException)
+        {
+            ShowLoadError("تعذر تحميل الطاولات. تحقق من اتصال الخادم وصلاحية إدارة الصالة.");
+        }
+        catch (TaskCanceledException)
+        {
+            ShowLoadError("انتهت مهلة تحميل الطاولات.");
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            ShowLoadError("استجابة الطاولات من الخادم غير صحيحة.");
+        }
+    }
+
+    private void ShowLoadError(string message)
+    {
+        TablesGrid.Children.Clear();
+        TablesGrid.Children.Add(new TextBlock
+        {
+            Text = message,
+            Foreground = new SolidColorBrush(Color.FromRgb(195, 68, 68)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(16),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        SummaryTablesCount.Text = "—";
+        AvailableTablesText.Text = "متاحة: —";
+        OccupiedTablesText.Text = "مشغولة: —";
     }
 
     private void RenderTables()
     {
-        _tablesCount = HallSettings.TableCount;
-        SummaryTablesCount.Text = _tablesCount.ToString();
+        SummaryTablesCount.Text = _tables.Count.ToString();
+        var available = _tables.Count(t => string.Equals(t.Status, "available", StringComparison.OrdinalIgnoreCase));
+        var occupied = _tables.Count(t => string.Equals(t.Status, "occupied", StringComparison.OrdinalIgnoreCase));
+        AvailableTablesText.Text = $"متاحة: {available}";
+        OccupiedTablesText.Text = $"مشغولة: {occupied}";
 
         TablesGrid.Children.Clear();
-        TablesGrid.Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(_tablesCount * 1.45)), 3, 8);
-
-        for (var i = 1; i <= _tablesCount; i++)
+        TablesGrid.Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(Math.Max(1, _tables.Count) * 1.45)), 3, 8);
+        if (_tables.Count == 0)
         {
-            var number = i;
+            TablesGrid.Children.Add(new TextBlock
+            {
+                Text = "لا توجد طاولات نشطة في الفرع المحدد.",
+                Foreground = new SolidColorBrush(Color.FromRgb(123, 135, 155)),
+                Margin = new Thickness(16),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            return;
+        }
+
+        foreach (var table in _tables)
+        {
+            var statusText = table.Status switch
+            {
+                "available" => "متاحة",
+                "occupied" => "مشغولة",
+                "reserved" => "محجوزة",
+                _ => table.Status
+            };
+            var statusColor = table.Status switch
+            {
+                "available" => Color.FromRgb(22, 163, 106),
+                "occupied" => Color.FromRgb(217, 119, 6),
+                "reserved" => Color.FromRgb(36, 87, 197),
+                _ => Color.FromRgb(123, 135, 155)
+            };
+
             var content = new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -32,7 +110,7 @@ public partial class TablesPage : Page
             };
             content.Children.Add(new TextBlock
             {
-                Text = $"طاولة {number}",
+                Text = $"طاولة {table.TableNumber}",
                 FontSize = 15,
                 FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 59)),
@@ -40,9 +118,9 @@ public partial class TablesPage : Page
             });
             content.Children.Add(new TextBlock
             {
-                Text = "متاحة",
+                Text = statusText,
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(22, 163, 106)),
+                Foreground = new SolidColorBrush(statusColor),
                 Margin = new Thickness(0, 6, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center
             });
@@ -51,17 +129,24 @@ public partial class TablesPage : Page
             {
                 Style = (Style)FindResource("TableCard"),
                 Content = content,
-                Tag = number
+                Tag = table
             };
             card.Click += Table_Click;
             TablesGrid.Children.Add(card);
         }
-
     }
 
     private void Table_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: int number })
-            SelectedTableTitle.Text = $"الطاولة رقم {number}";
+        if (sender is not Button { Tag: TableDto table }) return;
+        var statusText = table.Status switch
+        {
+            "available" => "متاحة",
+            "occupied" => "مشغولة",
+            "reserved" => "محجوزة",
+            _ => table.Status
+        };
+        SelectedTableTitle.Text =
+            $"الطاولة {table.TableNumber} — {statusText}\nالمنطقة: {table.AreaName}\nالسعة: {table.Capacity} أفراد";
     }
 }
