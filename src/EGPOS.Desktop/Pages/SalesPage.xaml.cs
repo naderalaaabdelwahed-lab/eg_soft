@@ -1,5 +1,152 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
 namespace EGPOS.Desktop.Pages;
-public partial class SalesPage : System.Windows.Controls.Page
+
+public partial class SalesPage : Page
 {
- public SalesPage() => InitializeComponent();
+    private sealed class CartItem(string name, decimal price)
+    {
+        public string Name { get; } = name;
+        public decimal Price { get; } = price;
+        public int Quantity { get; set; } = 1;
+    }
+
+    private readonly List<CartItem> _cart = [];
+    private string _category = "الكل";
+    private string _orderMode = "الصالة";
+    private string _paymentMode = "نقدي";
+    private int _orderNumber = 1;
+
+    public SalesPage()
+    {
+        InitializeComponent();
+        UpdateOrderMode();
+        UpdateCart();
+    }
+
+    private void OrderMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string mode) return;
+        _orderMode = mode;
+        UpdateOrderMode();
+    }
+
+    private void UpdateOrderMode()
+    {
+        OrderModeText.Text = _orderMode == "الكل" ? "عرض كل أنواع الطلبات" : $"طلب {_orderMode}";
+        foreach (var button in new[] { HallButton, TakeawayButton, DeliveryButton, AllButton })
+        {
+            bool selected = Equals(button.Tag, _orderMode);
+            button.Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : new SolidColorBrush(Color.FromRgb(241, 244, 249));
+            button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
+        }
+    }
+
+    private void Product_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string data) return;
+        var parts = data.Split('|');
+        if (parts.Length != 3 || !decimal.TryParse(parts[1], CultureInfo.InvariantCulture, out var price)) return;
+        var existing = _cart.FirstOrDefault(x => x.Name == parts[0]);
+        if (existing is null) _cart.Add(new CartItem(parts[0], price));
+        else existing.Quantity++;
+        UpdateCart();
+    }
+
+    private void Category_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string category) return;
+        _category = category;
+        foreach (var item in CategoryPanel.Children.OfType<Button>())
+        {
+            bool selected = Equals(item.Tag, category);
+            item.Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : Brushes.WhiteSmoke;
+            item.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
+        }
+        FilterProducts();
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => FilterProducts();
+
+    private void FilterProducts()
+    {
+        var search = SearchBox.Text.Trim();
+        foreach (var button in ProductsPanel.Children.OfType<Button>())
+        {
+            var parts = (button.Tag as string ?? "").Split('|');
+            bool categoryMatch = _category == "الكل" || (parts.Length == 3 && parts[2] == _category);
+            bool searchMatch = search.Length == 0 || (parts.Length > 0 && parts[0].Contains(search, StringComparison.CurrentCultureIgnoreCase));
+            button.Visibility = categoryMatch && searchMatch ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void ClearOrder_Click(object sender, RoutedEventArgs e)
+    {
+        _cart.Clear();
+        UpdateCart();
+    }
+
+    private void Payment_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string method) return;
+        _paymentMode = method;
+        foreach (var item in ((Panel)button.Parent).Children.OfType<Button>())
+        {
+            bool selected = Equals(item.Tag, method);
+            item.Background = selected ? new SolidColorBrush(Color.FromRgb(234, 240, 255)) : Brushes.WhiteSmoke;
+            item.Foreground = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : new SolidColorBrush(Color.FromRgb(82, 96, 120));
+        }
+    }
+
+    private void Checkout_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cart.Count == 0)
+        {
+            MessageBox.Show("أضف صنفًا واحدًا على الأقل قبل إتمام البيع.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        MessageBox.Show($"تم تجهيز ملخص الطلب رقم #{_orderNumber:0000}\nالنوع: {_orderMode}\nالدفع: {_paymentMode}\nالإجمالي: {GetTotal():N2} ج.م\n\nهذه نسخة تجريبية؛ لم يتم حفظ فاتورة في قاعدة البيانات بعد.", "ملخص البيع", MessageBoxButton.OK, MessageBoxImage.Information);
+        _orderNumber++;
+        OrderNumberText.Text = $"#{_orderNumber:0000}";
+        _cart.Clear();
+        UpdateCart();
+    }
+
+    private decimal GetTotal() => _cart.Sum(x => x.Price * x.Quantity);
+
+    private void UpdateCart()
+    {
+        CartPanel.Children.Clear();
+        EmptyCartText.Visibility = _cart.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var item in _cart)
+        {
+            var row = new Grid { Margin = new Thickness(0, 7, 0, 7) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var details = new StackPanel();
+            details.Children.Add(new TextBlock { Text = item.Name, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)) });
+            details.Children.Add(new TextBlock { Text = $"{item.Price:N2} × {item.Quantity} = {item.Price * item.Quantity:N2} ج.م", FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(135, 146, 165)), Margin = new Thickness(0, 3, 0, 0) });
+            Grid.SetColumn(details, 0);
+            row.Children.Add(details);
+
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var minus = new Button { Content = "−", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
+            minus.Click += (_, _) => { if (item.Quantity > 1) item.Quantity--; else _cart.Remove(item); UpdateCart(); };
+            var plus = new Button { Content = "+", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
+            plus.Click += (_, _) => { item.Quantity++; UpdateCart(); };
+            var remove = new Button { Content = "×", Tag = item, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(2), Foreground = Brushes.Firebrick };
+            remove.Click += (_, _) => { _cart.Remove(item); UpdateCart(); };
+            actions.Children.Add(minus); actions.Children.Add(plus); actions.Children.Add(remove);
+            Grid.SetColumn(actions, 1);
+            row.Children.Add(actions);
+            CartPanel.Children.Add(row);
+            CartPanel.Children.Add(new Separator());
+        }
+        ItemsCountText.Text = _cart.Sum(x => x.Quantity).ToString();
+        TotalText.Text = $"{GetTotal():N2} ج.م";
+    }
 }
