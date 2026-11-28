@@ -39,10 +39,12 @@ app.MapGet("/api/health/database", async (
 
         if (!canConnect)
         {
-            return Results.Problem(
-                title: "Database connection failed",
-                detail: "PostgreSQL did not accept the connection.",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
+            return Results.Json(new
+            {
+                title = "Database connection failed",
+                detail = "PostgreSQL did not accept the connection.",
+                status = StatusCodes.Status503ServiceUnavailable
+            }, statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
         var tableCount = await db.Database
@@ -70,10 +72,12 @@ app.MapGet("/api/health/database", async (
             ? $"{ex.GetType().Name}: {ex.Message}"
             : "The API could not query the configured PostgreSQL database.";
 
-        return Results.Problem(
-            title: "Database connection failed",
+        return Results.Json(new
+        {
+            title = "Database connection failed",
             detail,
-            statusCode: StatusCodes.Status503ServiceUnavailable);
+            status = StatusCodes.Status503ServiceUnavailable
+        }, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
 
