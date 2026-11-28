@@ -36,8 +36,8 @@
     <DockPanel LastChildFill="True">
      <Button DockPanel.Dock="Top" Content="إنهاء والعودة للإدارة الشاملة" Click="Management_Click" Background="#2457C5" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,18"/>
      <StackPanel VerticalAlignment="Top">
-      <TextBlock Text="إجمالي حساب الطاولات" FontSize="15" FontWeight="Bold" Foreground="#17243B" TextWrapping="Wrap"/>
-      <TextBlock x:Name="TablesTotalText" Text="0.00 ج.م" FontSize="23" FontWeight="Bold" Foreground="#2457C5" Margin="0,12,0,14"/>
+      <TextBlock Text="عدد الطاولات النشطة" FontSize="15" FontWeight="Bold" Foreground="#17243B" TextWrapping="Wrap"/>
+      <TextBlock x:Name="TablesTotalText" Text="—" FontSize="23" FontWeight="Bold" Foreground="#2457C5" Margin="0,12,0,14"/>
       <Button Content="تحديث" Click="RefreshTablesTotal_Click" Background="#EAF0FF" Foreground="#2457C5" FontWeight="SemiBold" BorderThickness="0" Padding="12,9"/>
       <TextBlock x:Name="TablesRefreshText" Text=" " FontSize="10" Foreground="#8994A7" Margin="0,9,0,0" TextWrapping="Wrap"/>
      </StackPanel>

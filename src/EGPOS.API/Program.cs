@@ -256,7 +256,7 @@ app.MapGet("/api/dining/tables", async (
     NpgsqlDataSource dataSource,
     CancellationToken ct) =>
 {
-    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "hall.manage", ct);
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
     if (context is null)
         return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
 

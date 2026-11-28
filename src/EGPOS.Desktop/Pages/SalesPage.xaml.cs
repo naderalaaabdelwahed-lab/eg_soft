@@ -34,6 +34,13 @@ public partial class SalesPage : Page
         public int SortOrder { get; set; }
     }
 
+    private sealed class TableSummaryDto
+    {
+        public Guid Id { get; set; }
+        public string TableNumber { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+    }
+
     private readonly List<CartItem> _cart = [];
     private readonly ObservableCollection<OrderListRow> _orders = [];
     private string? _categoryId; 
@@ -61,6 +68,7 @@ public partial class SalesPage : Page
         UpdateOrderMode();
         UpdateCart();
         _ = LoadMenuAsync();
+        _ = RefreshTablesCountAsync();
     }
 
     private void Management_Click(object sender, RoutedEventArgs e)
@@ -68,9 +76,27 @@ public partial class SalesPage : Page
         NavigationService?.Navigate(new DashboardPage());
     }
 
-    private void RefreshTablesTotal_Click(object sender, RoutedEventArgs e)
+    private async void RefreshTablesTotal_Click(object sender, RoutedEventArgs e) =>
+        await RefreshTablesCountAsync();
+
+    private async Task RefreshTablesCountAsync()
     {
-        TablesRefreshText.Text = $"آخر تحديث: {DateTime.Now:hh:mm tt}";
+        try
+        {
+            var tables = await ApiSession.GetFromJsonAsync<List<TableSummaryDto>>("api/dining/tables");
+            TablesTotalText.Text = (tables?.Count ?? 0).ToString();
+            TablesRefreshText.Text = $"آخر تحديث: {DateTime.Now:hh:mm tt}";
+        }
+        catch (HttpRequestException)
+        {
+            TablesTotalText.Text = "—";
+            TablesRefreshText.Text = "تعذر تحميل الطاولات.";
+        }
+        catch (TaskCanceledException)
+        {
+            TablesTotalText.Text = "—";
+            TablesRefreshText.Text = "انتهت مهلة تحميل الطاولات.";
+        }
     }
 
     private void OrderMode_Click(object sender, RoutedEventArgs e)

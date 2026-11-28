@@ -125,11 +125,11 @@
                     CornerRadius="12" Padding="15" Margin="8,0,0,0">
                 <StackPanel>
                     <TextBlock Text="إجراءات سريعة" FontSize="15" FontWeight="Bold" Foreground="#17243B"/>
-                    <Button Content="فتح طلب جديد" Height="36" Margin="0,13,0,0" Background="#2457C5"
+                    <Button Content="فتح طلب جديد" IsEnabled="False" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات" Height="36" Margin="0,13,0,0" Background="#2457C5"
                             Foreground="White" BorderThickness="0" FontSize="12" Cursor="Hand"/>
-                    <Button Content="نقل طاولة" Height="34" Margin="0,8,0,0" Background="#EAF0FF"
+                    <Button Content="نقل طاولة" IsEnabled="False" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات" Height="34" Margin="0,8,0,0" Background="#EAF0FF"
                             Foreground="#2457C5" BorderThickness="0" FontSize="12" Cursor="Hand"/>
-                    <Button Content="إغلاق الطلب" Height="34" Margin="0,8,0,0" Background="#F1F3F7"
+                    <Button Content="إغلاق الطلب" IsEnabled="False" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات" Height="34" Margin="0,8,0,0" Background="#F1F3F7"
                             Foreground="#68758B" BorderThickness="0" FontSize="12" Cursor="Hand"/>
                 </StackPanel>
             </Border>
