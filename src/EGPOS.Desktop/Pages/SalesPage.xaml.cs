@@ -60,6 +60,7 @@ public partial class SalesPage : Page
         public string Total { get; init; } = string.Empty;
         public string Status { get; init; } = string.Empty;
         public string CreatedAt { get; init; } = string.Empty;
+        public DateTime CreatedAtLocal { get; init; }
     }
 
     public SalesPage()
@@ -319,7 +320,9 @@ public partial class SalesPage : Page
              (OrdersTypeFilter.SelectedIndex == 3 && order.Type == "دليفري")) &&
             (OrdersStatusFilter.SelectedIndex == 0 ||
              (OrdersStatusFilter.SelectedItem is ComboBoxItem statusItem &&
-              Equals(statusItem.Content?.ToString(), order.Status)))).ToList();
+              Equals(statusItem.Content?.ToString(), order.Status))) &&
+            (OrdersFromDate.SelectedDate is null ||
+             order.CreatedAtLocal.Date >= OrdersFromDate.SelectedDate.Value.Date)).ToList();
     }
 
     private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();
