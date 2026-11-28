@@ -4,8 +4,11 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var configuredConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? Environment.GetEnvironmentVariable("EGPOS_DB_CONNECTION");
+// Prefer the explicitly supplied environment variable so local secrets and
+// deployment settings override any stale appsettings.json connection string.
+var configuredConnectionString =
+    Environment.GetEnvironmentVariable("EGPOS_DB_CONNECTION")
+    ?? builder.Configuration.GetConnectionString("DefaultConnection");
 
 if (string.IsNullOrWhiteSpace(configuredConnectionString))
 {
