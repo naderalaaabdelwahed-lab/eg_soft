@@ -33,10 +33,8 @@ public partial class TablesPage : Page
         TablesCountText.Text = _tablesCount.ToString();
         SummaryTablesCount.Text = _tablesCount.ToString();
 
-        var panel = new UniformGrid
-        {
-            Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(_tablesCount * 1.45)), 3, 8)
-        };
+        TablesGrid.Children.Clear();
+        TablesGrid.Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(_tablesCount * 1.45)), 3, 8);
 
         for (var i = 1; i <= _tablesCount; i++)
         {
@@ -70,13 +68,9 @@ public partial class TablesPage : Page
                 Tag = number
             };
             card.Click += Table_Click;
-            panel.Children.Add(card);
+            TablesGrid.Children.Add(card);
         }
 
-        TablesItems.ItemsSource = new[] { panel };
-        TablesItems.ItemsPanel = new ItemsPanelTemplate();
-        TablesItems.Items.Clear();
-        TablesItems.Items.Add(panel);
     }
 
     private void Table_Click(object sender, RoutedEventArgs e)
