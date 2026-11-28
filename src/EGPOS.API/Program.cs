@@ -331,6 +331,63 @@ app.MapGet("/api/dashboard/summary", async (
     });
 });
 
+app.MapGet("/api/kitchen/tickets", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    NpgsqlDataSource dataSource,
+    CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "orders.view", ct);
+    if (context is null)
+        return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT kt.id, kt.ticket_number, o.order_number, s.name,
+               kt.status, kt.sent_at, kt.notes,
+               COALESCE((
+                   SELECT string_agg(
+                       oi.product_name_snapshot || ' × ' || oi.quantity::text,
+                       '، ' ORDER BY oi.created_at)
+                   FROM public.order_items oi
+                   WHERE oi.order_id = kt.order_id
+                     AND oi.prep_station_id = kt.prep_station_id
+               ), '') AS item_summary
+        FROM public.kitchen_tickets kt
+        JOIN public.orders o ON o.id = kt.order_id
+        JOIN public.prep_stations s
+          ON s.id = kt.prep_station_id
+         AND s.organization_id = o.organization_id
+         AND (s.branch_id IS NULL OR s.branch_id = o.branch_id)
+        WHERE o.organization_id = @organization_id
+          AND o.branch_id = @branch_id
+          AND kt.status NOT IN ('completed', 'cancelled')
+        ORDER BY kt.sent_at
+        LIMIT 200
+        """, connection);
+    command.Parameters.AddWithValue("organization_id", context.OrganizationId);
+    command.Parameters.AddWithValue("branch_id", context.BranchId);
+
+    var tickets = new List<object>();
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    while (await reader.ReadAsync(ct))
+    {
+        tickets.Add(new
+        {
+            id = reader.GetGuid(0),
+            ticketNumber = reader.GetInt64(1),
+            orderNumber = reader.GetInt64(2),
+            stationName = reader.GetString(3),
+            status = reader.GetString(4),
+            sentAt = reader.GetFieldValue<DateTimeOffset>(5),
+            notes = reader.IsDBNull(6) ? null : reader.GetString(6),
+            itemSummary = reader.GetString(7)
+        });
+    }
+
+    return Results.Ok(tickets);
+});
+
 app.UseHttpsRedirection();
 app.MapGet("/", () => Results.Ok(new { application = "EG SOFT", service = "API", status = "running" }));
 
