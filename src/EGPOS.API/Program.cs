@@ -21,6 +21,13 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// Apply additive POS schema migrations before serving requests.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
