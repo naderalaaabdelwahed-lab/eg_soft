@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,14 +16,28 @@ public partial class SalesPage : Page
     }
 
     private readonly List<CartItem> _cart = [];
+    private readonly ObservableCollection<OrderListRow> _orders = [];
     private string _category = "الكل";
     private string _orderMode = "الصالة";
     private string _paymentMode = "نقدي";
     private int _orderNumber = 1;
 
+    private sealed class OrderListRow
+    {
+        public string Number { get; init; } = string.Empty;
+        public string Type { get; init; } = string.Empty;
+        public string Customer { get; init; } = string.Empty;
+        public string Total { get; init; } = string.Empty;
+        public string Status { get; init; } = string.Empty;
+        public string CreatedAt { get; init; } = string.Empty;
+    }
+
     public SalesPage()
     {
         InitializeComponent();
+        OrdersGrid.ItemsSource = _orders;
+        SalesFromDate.SelectedDate = DateTime.Today;
+        SalesToDate.SelectedDate = DateTime.Today;
         UpdateOrderMode();
         UpdateCart();
     }
@@ -47,12 +62,18 @@ public partial class SalesPage : Page
     private void UpdateOrderMode()
     {
         OrderModeText.Text = _orderMode == "الكل" ? "عرض كل أنواع الطلبات" : $"طلب {_orderMode}";
-        foreach (var button in new[] { HallButton, TakeawayButton, DeliveryButton, AllButton })
+        foreach (var button in new[] { HallButton, TakeawayButton, DeliveryButton, AllButton, SalesButton })
         {
             bool selected = Equals(button.Tag, _orderMode);
             button.Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : new SolidColorBrush(Color.FromRgb(241, 244, 249));
             button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
+
+        PosWorkspace.Visibility = _orderMode == "الكل" || _orderMode == "المبيعات" ? Visibility.Collapsed : Visibility.Visible;
+        AllOrdersWorkspace.Visibility = _orderMode == "الكل" ? Visibility.Visible : Visibility.Collapsed;
+        SalesWorkspace.Visibility = _orderMode == "المبيعات" ? Visibility.Visible : Visibility.Collapsed;
+        if (_orderMode == "الكل") RefreshOrdersView();
+        if (_orderMode == "المبيعات") LoadSalesSummary();
     }
 
     private void Product_Click(object sender, RoutedEventArgs e)
@@ -124,6 +145,40 @@ public partial class SalesPage : Page
         OrderNumberText.Text = $"#{_orderNumber:0000}";
         _cart.Clear();
         UpdateCart();
+    }
+
+
+    private void RefreshOrders_Click(object sender, RoutedEventArgs e) => RefreshOrdersView();
+    private void OrdersSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshOrdersView();
+    private void OrdersFilter_Changed(object sender, SelectionChangedEventArgs e) => RefreshOrdersView();
+    private void OrdersDate_Changed(object sender, SelectionChangedEventArgs e) => RefreshOrdersView();
+
+    private void RefreshOrdersView()
+    {
+        if (OrdersGrid is null || OrdersSearchBox is null) return;
+        OrdersGrid.ItemsSource = _orders.Where(order =>
+            (string.IsNullOrWhiteSpace(OrdersSearchBox.Text) ||
+             order.Number.Contains(OrdersSearchBox.Text, StringComparison.CurrentCultureIgnoreCase) ||
+             order.Customer.Contains(OrdersSearchBox.Text, StringComparison.CurrentCultureIgnoreCase)) &&
+            (OrdersTypeFilter.SelectedIndex == 0 ||
+             (OrdersTypeFilter.SelectedIndex == 1 && order.Type == "صالة") ||
+             (OrdersTypeFilter.SelectedIndex == 2 && order.Type == "تيك أواي") ||
+             (OrdersTypeFilter.SelectedIndex == 3 && order.Type == "دليفري")) &&
+            (OrdersStatusFilter.SelectedIndex == 0 ||
+             (OrdersStatusFilter.SelectedIndex == 1 && order.Status == "مفتوح") ||
+             (OrdersStatusFilter.SelectedIndex == 2 && order.Status == "مغلق") ||
+             (OrdersStatusFilter.SelectedIndex == 3 && order.Status == "ملغي"))).ToList();
+    }
+
+    private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();
+
+    private void LoadSalesSummary()
+    {
+        SalesTotalValue.Text = "0.00 ج.م";
+        SalesOrdersValue.Text = "0";
+        DeliveryFeesValue.Text = "0.00 ج.م";
+        CancelledOrdersValue.Text = "0";
+        SalesBreakdownText.Text = "ملخص المبيعات سيظهر بعد ربط سجل الطلبات المحفوظة بقاعدة البيانات.";
     }
 
     private decimal GetTotal() => _cart.Sum(x => x.Price * x.Quantity);
