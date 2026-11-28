@@ -357,10 +357,6 @@ static async Task<UserContext?> ResolveUserContextAsync(
     return new UserContext(organizationId.Value, branchId.Value);
 }
 
-sealed record UserContext(Guid OrganizationId, Guid BranchId);
-sealed record LoginRequest(string Email, string Password);
-
-
 static string BuildNpgsqlConnectionString(string value)
 {
     if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
@@ -385,3 +381,6 @@ static string BuildNpgsqlConnectionString(string value)
         SslMode = SslMode.Require
     }.ConnectionString;
 }
+
+sealed record UserContext(Guid OrganizationId, Guid BranchId);
+sealed record LoginRequest(string Email, string Password);
