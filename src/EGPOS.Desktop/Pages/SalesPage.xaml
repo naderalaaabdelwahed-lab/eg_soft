@@ -34,6 +34,7 @@
   <Grid x:Name="PosWorkspace" Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="235"/><ColumnDefinition Width="1.55*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Background="White" CornerRadius="13" Padding="16" Margin="0,0,8,0" BorderBrush="#E5E9F0" BorderThickness="1">
     <DockPanel LastChildFill="True">
+     <Button DockPanel.Dock="Top" Content="العودة للصالة" Click="BackToHall_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
      <Button DockPanel.Dock="Top" Content="إنهاء والعودة للإدارة الشاملة" Click="Management_Click" Background="#2457C5" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,18"/>
      <StackPanel VerticalAlignment="Top">
       <TextBlock Text="عدد الطاولات النشطة" FontSize="15" FontWeight="Bold" Foreground="#17243B" TextWrapping="Wrap"/>
@@ -67,6 +68,47 @@
      </StackPanel>
     </Grid>
    </Border>
+  </Grid>
+
+  <Grid x:Name="HallWorkspace" Grid.Row="1" Visibility="Collapsed">
+   <Grid.RowDefinitions><RowDefinition Height="2*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <Grid Grid.Row="0" Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
+    <Border Background="#F3F5F9" BorderBrush="#DCE5F2" BorderThickness="1" CornerRadius="14" Padding="12" Grid.Column="0" Margin="0,0,8,0">
+     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="الصالة (Dine-In)" FontSize="20" FontWeight="Bold" Foreground="#17243B" Margin="0,0,18,0"/><TextBlock x:Name="HallStatusSummary" Text="تحميل الطاولات..." Foreground="#64748B" VerticalAlignment="Center"/></StackPanel>
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="HallTablesGrid" Columns="5"/></ScrollViewer>
+     </Grid>
+    </Border>
+    <Border Grid.Column="1" Background="#17243B" CornerRadius="14" Padding="14">
+     <StackPanel><TextBlock Text="الصالة" FontSize="19" FontWeight="Bold" Foreground="White" Margin="0,0,0,12"/>
+      <Button Content="إنهاء الإدارة الشاملة" Click="Management_Click" Background="#B4232B" Foreground="White" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
+      <Button Content="تحديث البيانات" Click="RefreshTablesTotal_Click" Background="#29436B" Foreground="White" BorderThickness="0" Padding="12" Margin="0,0,0,12"/>
+      <Border Background="#233957" CornerRadius="10" Padding="12" Margin="0,0,0,10"><StackPanel><TextBlock Text="إجمالي الطاولات المفتوحة" Foreground="#C7D5E8" FontSize="12"/><TextBlock x:Name="OpenTablesAmountText" Text="0.00 ج.م" FontSize="24" FontWeight="Bold" Foreground="#FBBF24" Margin="0,8,0,0"/><TextBlock Text="لا يُحتسب حتى ربط الطلبات المحفوظة" FontSize="10" Foreground="#9FB2CC" TextWrapping="Wrap" Margin="0,6,0,0"/></StackPanel></Border>
+      <Border Background="#233957" CornerRadius="10" Padding="12"><StackPanel><TextBlock Text="رقم الطاولة الحالية" Foreground="#C7D5E8" FontSize="12"/><TextBlock x:Name="SelectedHallTableNumber" Text="—" FontSize="30" FontWeight="Bold" Foreground="White" Margin="0,8,0,0"/></StackPanel></Border>
+     </StackPanel>
+    </Border>
+   </Grid>
+   <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+    <Border Grid.Column="0" Background="White" BorderBrush="#E5E9F0" BorderThickness="1" CornerRadius="13" Padding="10" Margin="0,0,8,0"><UniformGrid x:Name="HallLeftActions" Columns="2">
+     <Button Content="سداد نقدي" Click="HallCash_Click" Tag="cash" Margin="4" Background="#138047" Foreground="White" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="خصم" Click="HallAction_Click" Tag="discount" Margin="4" Background="#6840A5" Foreground="White" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="إفراغ طاولة" Click="HallAction_Click" Tag="clear" Margin="4" Background="#D97706" Foreground="White" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="إنهاء طاولة" Click="HallAction_Click" Tag="finish" Margin="4" Background="#B4232B" Foreground="White" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="طباعة الشيك" Click="HallAction_Click" Tag="print" Margin="4" Background="#64748B" Foreground="White" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+    </UniformGrid></Border>
+    <Border Grid.Column="1" Background="White" BorderBrush="#E5E9F0" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4,0"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <StackPanel><TextBlock x:Name="HallOrderTitle" Text="طلب الطاولة" FontSize="18" FontWeight="Bold" Foreground="#17243B"/><TextBlock x:Name="HallOrderHint" Text="ضغطة واحدة تعرض الطلب — ضغطتان تفتح تسجيل الطلب" Foreground="#8792A5" FontSize="11" Margin="0,4,0,8"/></StackPanel>
+     <ScrollViewer Grid.Row="1"><StackPanel x:Name="HallPreviewPanel"/></ScrollViewer>
+     <Border Grid.Row="2" Background="#EAF0FF" CornerRadius="8" Padding="10" Margin="0,8,0,0"><TextBlock x:Name="HallPreviewTotal" Text="إجمالي الطلب: 0.00 ج.م" FontSize="16" FontWeight="Bold" Foreground="#2457C5"/></Border>
+    </Grid></Border>
+    <Border Grid.Column="2" Background="White" BorderBrush="#E5E9F0" BorderThickness="1" CornerRadius="13" Padding="10" Margin="8,0,0,0"><UniformGrid Columns="2">
+     <Button Content="نقل طاولة" Click="HallAction_Click" Tag="move-table" Margin="4" Background="#E5EDF9" Foreground="#173B72" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="دمج طاولة" Click="HallAction_Click" Tag="merge" Margin="4" Background="#E5EDF9" Foreground="#173B72" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="نقل صنف" Click="HallAction_Click" Tag="move-item" Margin="4" Background="#E5EDF9" Foreground="#173B72" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="حذف عنصر" Click="HallAction_Click" Tag="delete-item" Margin="4" Background="#FCE7E7" Foreground="#B4232B" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+     <Button Content="إضافة عنصر" Click="OpenHallOrder_Click" Margin="4" Background="#2457C5" Foreground="White" FontSize="13" FontWeight="Bold" BorderThickness="0" MinHeight="78"/>
+    </UniformGrid></Border>
+   </Grid>
   </Grid>
 
   <Grid x:Name="AllOrdersWorkspace" Grid.Row="1" Visibility="Collapsed">

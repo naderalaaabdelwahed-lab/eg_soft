@@ -42,9 +42,16 @@ public partial class SalesPage : Page
         public Guid Id { get; set; }
         public string TableNumber { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
+        public short Capacity { get; set; }
+        public Guid AreaId { get; set; }
+        public string AreaName { get; set; } = string.Empty;
     }
 
     private readonly List<CartItem> _cart = [];
+    private readonly Dictionary<Guid, List<CartItem>> _tableCarts = [];
+    private readonly List<TableSummaryDto> _diningTables = [];
+    private TableSummaryDto? _selectedHallTable;
+    private bool _hallOrderEntry;
     private readonly ObservableCollection<OrderListRow> _orders = [];
     private string? _categoryId; 
     private readonly List<ProductDto> _products = [];
@@ -88,8 +95,11 @@ public partial class SalesPage : Page
         try
         {
             var tables = await ApiSession.GetFromJsonAsync<List<TableSummaryDto>>("api/dining/tables");
-            TablesTotalText.Text = (tables?.Count ?? 0).ToString();
+            _diningTables.Clear();
+            if (tables is not null) _diningTables.AddRange(tables);
+            TablesTotalText.Text = _diningTables.Count.ToString();
             TablesRefreshText.Text = $"آخر تحديث: {DateTime.Now:hh:mm tt}";
+            if (HallWorkspace is not null && _orderMode == "الصالة" && !_hallOrderEntry) RenderHallTables();
         }
         catch (HttpRequestException)
         {
@@ -107,6 +117,8 @@ public partial class SalesPage : Page
     {
         if (sender is not Button button || button.Tag is not string mode) return;
         _orderMode = mode;
+        _hallOrderEntry = false;
+        if (mode != "الصالة") _selectedHallTable = null;
         UpdateOrderMode();
     }
 
@@ -120,9 +132,12 @@ public partial class SalesPage : Page
             button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
 
-        PosWorkspace.Visibility = _orderMode == "الكل" || _orderMode == "المبيعات" ? Visibility.Collapsed : Visibility.Visible;
+        bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
+        HallWorkspace.Visibility = hallOverview ? Visibility.Visible : Visibility.Collapsed;
+        PosWorkspace.Visibility = (_orderMode == "الكل" || _orderMode == "المبيعات" || hallOverview) ? Visibility.Collapsed : Visibility.Visible;
         AllOrdersWorkspace.Visibility = _orderMode == "الكل" ? Visibility.Visible : Visibility.Collapsed;
         SalesWorkspace.Visibility = _orderMode == "المبيعات" ? Visibility.Visible : Visibility.Collapsed;
+        if (_orderMode == "الصالة") { if (hallOverview) RenderHallTables(); else OrderModeText.Text = $"طلب صالة — طاولة {_selectedHallTable?.TableNumber ?? "—"}"; }
         if (_orderMode == "الكل") RefreshOrdersView();
         if (_orderMode == "المبيعات") LoadSalesSummary();
     }
@@ -234,6 +249,7 @@ public partial class SalesPage : Page
         var existing = _cart.FirstOrDefault(x => x.ProductId == product.Id);
         if (existing is null) _cart.Add(new CartItem(product.Id, product.Name, product.SalePrice));
         else existing.Quantity++;
+        SaveSelectedTableCart();
         UpdateCart();
     }
 
@@ -269,6 +285,7 @@ public partial class SalesPage : Page
     private void ClearOrder_Click(object sender, RoutedEventArgs e)
     {
         _cart.Clear();
+        SaveSelectedTableCart();
         UpdateCart();
     }
 
@@ -371,5 +388,133 @@ public partial class SalesPage : Page
         }
         ItemsCountText.Text = _cart.Sum(x => x.Quantity).ToString();
         TotalText.Text = $"{GetTotal():N2} ج.م";
+        SaveSelectedTableCart();
+        if (_orderMode == "الصالة" && !_hallOrderEntry && HallPreviewPanel is not null) RenderHallPreview();
+    }
+
+    private void SaveSelectedTableCart()
+    {
+        if (_orderMode == "الصالة" && _selectedHallTable is not null)
+            _tableCarts[_selectedHallTable.Id] = _cart.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }).ToList();
+    }
+
+    private void RenderHallTables()
+    {
+        if (HallTablesGrid is null) return;
+        HallTablesGrid.Children.Clear();
+        HallStatusSummary.Text = $"الإجمالي {_diningTables.Count} | ضغطة واحدة للعرض، ضغطتان لفتح الطلب";
+        HallTablesGrid.Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(Math.Max(1, _diningTables.Count) * 1.25)), 3, 8);
+        foreach (var table in _diningTables)
+        {
+            bool localOrder = _tableCarts.TryGetValue(table.Id, out var items) && items.Count > 0;
+            var status = localOrder ? "مشغولة (طلب محلي)" : table.Status switch
+            {
+                "available" => "متاحة",
+                "occupied" => "مشغولة",
+                "reserved" => "محجوزة",
+                _ => table.Status
+            };
+            var bg = localOrder || table.Status.Equals("occupied", StringComparison.OrdinalIgnoreCase)
+                ? Color.FromRgb(255, 215, 220)
+                : table.Status.Equals("reserved", StringComparison.OrdinalIgnoreCase)
+                    ? Color.FromRgb(255, 239, 184) : Color.FromRgb(207, 244, 211);
+            var cardContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            cardContent.Children.Add(new TextBlock { Text = "♧", FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center });
+            cardContent.Children.Add(new TextBlock { Text = $"طاولة {table.TableNumber}", FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+            cardContent.Children.Add(new TextBlock { Text = status, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,5,0,0) });
+            var card = new Button { Content = cardContent, Tag = table, Margin = new Thickness(5), Padding = new Thickness(8), MinHeight = 70, Background = new SolidColorBrush(bg), BorderBrush = _selectedHallTable?.Id == table.Id ? new SolidColorBrush(Color.FromRgb(36,87,197)) : new SolidColorBrush(Color.FromRgb(120,190,130)), BorderThickness = _selectedHallTable?.Id == table.Id ? new Thickness(3) : new Thickness(1), FontWeight = FontWeights.SemiBold };
+            card.Click += HallTable_Click;
+            card.PreviewMouseLeftButtonDown += HallTable_PreviewMouseLeftButtonDown;
+            HallTablesGrid.Children.Add(card);
+        }
+        if (_selectedHallTable is null) { SelectedHallTableNumber.Text = "—"; HallOrderTitle.Text = "طلب الطاولة"; HallOrderHint.Text = "اختار طاولة لعرض الطلب"; HallPreviewPanel.Children.Clear(); HallPreviewTotal.Text = "إجمالي الطلب: 0.00 ج.م"; }
+        else RenderHallPreview();
+    }
+
+    private void HallTable_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: TableSummaryDto table }) return;
+        SaveSelectedTableCart();
+        _selectedHallTable = table;
+        _cart.Clear();
+        if (_tableCarts.TryGetValue(table.Id, out var saved))
+            _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
+        RenderHallTables();
+    }
+
+    private void HallTable_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2 && sender is Button { Tag: TableSummaryDto table })
+        {
+            _selectedHallTable = table;
+            OpenHallTableForOrder();
+        }
+    }
+
+    private void OpenHallOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedHallTable is null) { MessageBox.Show("اختار طاولة أولًا.", "الصالة", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        OpenHallTableForOrder();
+    }
+
+    private void OpenHallTableForOrder()
+    {
+        _hallOrderEntry = true;
+        _orderMode = "الصالة";
+        if (_tableCarts.TryGetValue(_selectedHallTable!.Id, out var saved))
+        {
+            _cart.Clear();
+            _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
+        }
+        UpdateCart();
+        UpdateOrderMode();
+    }
+
+    private void RenderHallPreview()
+    {
+        if (HallPreviewPanel is null) return;
+        SelectedHallTableNumber.Text = _selectedHallTable?.TableNumber ?? "—";
+        HallOrderTitle.Text = _selectedHallTable is null ? "طلب الطاولة" : $"طلب الطاولة رقم {_selectedHallTable.TableNumber}";
+        HallOrderHint.Text = _selectedHallTable is null ? "اختار طاولة لعرض الطلب" : $"المنطقة: {_selectedHallTable.AreaName} — السعة: {_selectedHallTable.Capacity}";
+        HallPreviewPanel.Children.Clear();
+        List<CartItem> items = _selectedHallTable is not null && _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : new List<CartItem>();
+        if (items.Count == 0)
+        {
+            HallPreviewPanel.Children.Add(new TextBlock { Text = "لا يوجد طلب محلي على هذه الطاولة. ضغطتان على الطاولة لبدء الطلب.", Foreground = new SolidColorBrush(Color.FromRgb(135,146,165)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12,25,12,25), TextWrapping = TextWrapping.Wrap });
+        }
+        else
+        {
+            var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, HeadersVisibility = DataGridHeadersVisibility.Column, FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(0,4,0,0) };
+            grid.Columns.Add(new DataGridTextColumn { Header = "الصنف", Binding = new System.Windows.Data.Binding("Name"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "الكمية", Binding = new System.Windows.Data.Binding("Quantity"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "السعر", Binding = new System.Windows.Data.Binding("Price"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "الإجمالي", Binding = new System.Windows.Data.Binding("LineTotal"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+            grid.ItemsSource = items.Select(i => new { i.Name, i.Quantity, Price = i.Price.ToString("N2"), LineTotal = (i.Price * i.Quantity).ToString("N2") }).ToList();
+            HallPreviewPanel.Children.Add(grid);
+        }
+        var total = items.Sum(i => i.Price * i.Quantity);
+        HallPreviewTotal.Text = $"إجمالي الطلب: {total:N2} ج.م";
+    }
+
+    private void BackToHall_Click(object sender, RoutedEventArgs e)
+    {
+        SaveSelectedTableCart();
+        _hallOrderEntry = false;
+        UpdateOrderMode();
+    }
+
+    private void HallCash_Click(object sender, RoutedEventArgs e) => HallAction_Click(sender, e);
+
+    private void HallAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedHallTable is null) { MessageBox.Show("اختار طاولة أولًا.", "الصالة", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        if (sender is Button button && button.Tag?.ToString() == "cash")
+        {
+            if (_cart.Count == 0) MessageBox.Show("الطاولة لا تحتوي طلبًا محليًا.", "سداد", MessageBoxButton.OK, MessageBoxImage.Information);
+            else Checkout_Click(sender, e);
+            return;
+        }
+        var action = sender is Button b ? b.Tag?.ToString() ?? b.Content?.ToString() : "إجراء";
+        MessageBox.Show($"إجراء «{action}» للطاولة {_selectedHallTable.TableNumber} غير مربوط بعد بدورة الطلبات المحفوظة.", "الصالة", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }
