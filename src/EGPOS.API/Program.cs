@@ -1,16 +1,19 @@
 using EGPOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+var configuredConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? Environment.GetEnvironmentVariable("EGPOS_DB_CONNECTION");
 
-if (string.IsNullOrWhiteSpace(connectionString))
+if (string.IsNullOrWhiteSpace(configuredConnectionString))
 {
     throw new InvalidOperationException(
-        "Database connection string is missing.");
+        "Database connection string is missing. Set EGPOS_DB_CONNECTION.");
 }
+
+var connectionString = BuildNpgsqlConnectionString(configuredConnectionString);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -70,3 +73,40 @@ app.MapGet("/api/health/database", async (
 });
 
 app.Run();
+
+static string BuildNpgsqlConnectionString(string value)
+{
+    if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+        (uri.Scheme != "postgres" && uri.Scheme != "postgresql"))
+    {
+        return value;
+    }
+
+    var credentials = uri.UserInfo.Split(':', 2);
+    if (credentials.Length != 2 ||
+        string.IsNullOrWhiteSpace(credentials[0]) ||
+        string.IsNullOrWhiteSpace(credentials[1]))
+    {
+        throw new InvalidOperationException(
+            "The PostgreSQL URL must contain both a username and password.");
+    }
+
+    var database = Uri.UnescapeDataString(uri.AbsolutePath.Trim('/'));
+    if (string.IsNullOrWhiteSpace(database))
+    {
+        throw new InvalidOperationException(
+            "The PostgreSQL URL must contain a database name.");
+    }
+
+    var connectionBuilder = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.IsDefaultPort ? 5432 : uri.Port,
+        Database = database,
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = Uri.UnescapeDataString(credentials[1]),
+        SslMode = SslMode.Require
+    };
+
+    return connectionBuilder.ConnectionString;
+}
