@@ -44,7 +44,7 @@ public partial class MainWindow : Window
 
     private void Dashboard_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DashboardPage());
     private void Sales_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.SalesPage());
-    private void Tables_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.TablesPage());
+    private void Tables_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DiningManagementPage());
     private void Kitchen_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.KitchenPage());
     private void MenuManagement_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.MenuManagementPage());
     private void Products_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.ProductsPage());
