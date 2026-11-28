@@ -76,15 +76,7 @@
                         <TextBlock Text="الصالة والطاولات" FontSize="23" FontWeight="Bold" Foreground="#17243B"/>
                         <TextBlock Text="اختار الترابيزة لعرض تفاصيلها وإدارة الطلب" FontSize="12" Foreground="#7B879B" Margin="0,4,0,0"/>
                     </StackPanel>
-                    <Border Grid.Column="1" Background="White" BorderBrush="#E2E8F2" BorderThickness="1" CornerRadius="11" Padding="10,7">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="عداد الطاولات" Foreground="#68758B" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <Button x:Name="DecreaseTablesButton" Content="−" Style="{StaticResource CounterButton}" Click="DecreaseTables_Click"/>
-                            <TextBlock x:Name="TablesCountText" Text="12" MinWidth="30" TextAlignment="Center" VerticalAlignment="Center"
-                                       FontSize="17" FontWeight="Bold" Foreground="#17243B" Margin="7,0"/>
-                            <Button x:Name="IncreaseTablesButton" Content="+" Style="{StaticResource CounterButton}" Click="IncreaseTables_Click"/>
-                        </StackPanel>
-                    </Border>
+                    <TextBlock Grid.Column="1" Text="إجمالي الطاولات يتحدد من الإعدادات" FontSize="12" Foreground="#7B879B" VerticalAlignment="Center"/>
                 </Grid>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <UniformGrid x:Name="TablesGrid" Columns="4"/>
