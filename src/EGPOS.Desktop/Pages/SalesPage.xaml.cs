@@ -318,9 +318,8 @@ public partial class SalesPage : Page
              (OrdersTypeFilter.SelectedIndex == 2 && order.Type == "تيك أواي") ||
              (OrdersTypeFilter.SelectedIndex == 3 && order.Type == "دليفري")) &&
             (OrdersStatusFilter.SelectedIndex == 0 ||
-             (OrdersStatusFilter.SelectedIndex == 1 && order.Status == "مفتوح") ||
-             (OrdersStatusFilter.SelectedIndex == 2 && order.Status == "مغلق") ||
-             (OrdersStatusFilter.SelectedIndex == 3 && order.Status == "ملغي"))).ToList();
+             (OrdersStatusFilter.SelectedItem is ComboBoxItem statusItem &&
+              Equals(statusItem.Content?.ToString(), order.Status)))).ToList();
     }
 
     private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();

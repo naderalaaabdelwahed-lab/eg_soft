@@ -76,7 +76,7 @@
      <Grid Grid.Row="1" Margin="0,18,0,14"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
       <TextBox x:Name="OrdersSearchBox" Grid.Column="0" Height="40" Padding="10" VerticalContentAlignment="Center" ToolTip="رقم الطلب أو العميل أو الهاتف أو الطاولة" TextChanged="OrdersSearch_TextChanged"/>
       <ComboBox x:Name="OrdersTypeFilter" Grid.Column="1" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الأنواع"/><ComboBoxItem Content="صالة"/><ComboBoxItem Content="تيك أواي"/><ComboBoxItem Content="دليفري"/></ComboBox>
-      <ComboBox x:Name="OrdersStatusFilter" Grid.Column="2" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الحالات"/><ComboBoxItem Content="مفتوح"/><ComboBoxItem Content="مغلق"/><ComboBoxItem Content="ملغي"/></ComboBox>
+      <ComboBox x:Name="OrdersStatusFilter" Grid.Column="2" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الحالات"/><ComboBoxItem Content="مفتوح"/><ComboBoxItem Content="معلق"/><ComboBoxItem Content="مرسل للمطبخ"/><ComboBoxItem Content="قيد التحضير"/><ComboBoxItem Content="جاهز"/><ComboBoxItem Content="تم التقديم"/><ComboBoxItem Content="مكتمل"/><ComboBoxItem Content="ملغي"/></ComboBox>
       <DatePicker x:Name="OrdersFromDate" Grid.Column="3" Margin="6,0" Height="40" SelectedDateChanged="OrdersDate_Changed"/>
      </Grid>
      <DataGrid x:Name="OrdersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">
