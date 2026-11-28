@@ -87,13 +87,7 @@
                     </Border>
                 </Grid>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="TablesItems">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid x:Name="TablesUniformGrid" Columns="4"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                    <UniformGrid x:Name="TablesGrid" Columns="4"/>
                 </ScrollViewer>
             </Grid>
         </Border>
