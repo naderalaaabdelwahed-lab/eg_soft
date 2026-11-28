@@ -3,23 +3,30 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="EGPOS - نظام إدارة نقاط البيع" Height="900" Width="1440" MinHeight="720" MinWidth="1120"
  WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="#F3F5F9" FlowDirection="RightToLeft" FontFamily="Segoe UI">
+ <Window.Resources>
+  <Style x:Key="NavButton" TargetType="Button">
+   <Setter Property="Height" Value="43"/><Setter Property="Margin" Value="0,0,0,5"/>
+   <Setter Property="Padding" Value="15,0"/><Setter Property="HorizontalContentAlignment" Value="Right"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#DCE5F3"/>
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="FontSize" Value="13"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+    </Border>
+    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#29436B"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
  <Grid>
-  <Grid.ColumnDefinitions>
-   <ColumnDefinition Width="250"/>
-   <ColumnDefinition Width="*"/>
-  </Grid.ColumnDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
   <Border Grid.Column="0" Background="#17243B">
    <DockPanel LastChildFill="True">
-    <StackPanel DockPanel.Dock="Top" Margin="20,28,20,25">
+    <StackPanel DockPanel.Dock="Top" Margin="20,25,20,20">
      <TextBlock Text="EGPOS" FontSize="27" FontWeight="Bold" Foreground="White"/>
      <TextBlock Text="نظام إدارة نقاط البيع" FontSize="12" Foreground="#AAB8D0" Margin="0,5,0,0"/>
     </StackPanel>
-    <StackPanel Margin="12,5">
-     <TextBlock Text="القائمة الرئيسية" Foreground="#8292AD" FontSize="11" Margin="12,0,0,12"/>
-     <Button Content="لوحة التحكم" Click="Dashboard_Click" Height="48" Margin="0,0,0,8" Padding="16,0" HorizontalContentAlignment="Right" Background="#29436B" Foreground="White" BorderThickness="0" FontSize="14" Cursor="Hand"/>
-     <Button Content="الكاشير والمبيعات" Click="Sales_Click" Height="48" Margin="0,0,0,8" Padding="16,0" HorizontalContentAlignment="Right" Background="Transparent" Foreground="#DCE5F3" BorderThickness="0" FontSize="14" Cursor="Hand"/>
-    </StackPanel>
-    <Border DockPanel.Dock="Bottom" BorderBrush="#34445F" BorderThickness="0,1,0,0" Padding="18" Margin="12,0">
+    <Border DockPanel.Dock="Bottom" BorderBrush="#34445F" BorderThickness="0,1,0,0" Padding="16" Margin="12,0">
      <StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
        <Ellipse x:Name="ConnectionStatusDot" Width="9" Height="9" Fill="#D97706" Margin="0,0,8,0"/>
@@ -28,6 +35,28 @@
       <TextBlock Text="EGPOS © 2026" Foreground="#8292AD" FontSize="10" Margin="0,12,0,0"/>
      </StackPanel>
     </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel Margin="12,0,12,12">
+      <TextBlock Text="الرئيسية" Foreground="#8292AD" FontSize="11" Margin="12,0,0,9"/>
+      <Button Style="{StaticResource NavButton}" Content="لوحة التحكم" Click="Dashboard_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الكاشير والمبيعات" Click="Sales_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الطاولات والصالة" Click="Tables_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="شاشة المطبخ" Click="Kitchen_Click"/>
+      <TextBlock Text="إدارة الأصناف والمخزون" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
+      <Button Style="{StaticResource NavButton}" Content="إدارة المنيو" Click="MenuManagement_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="المنتجات" Click="Products_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="المخزون" Click="Inventory_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="المشتريات والموردين" Click="Purchases_Click"/>
+      <TextBlock Text="الحسابات والعملاء" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
+      <Button Style="{StaticResource NavButton}" Content="الفواتير" Click="Invoices_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="العملاء" Click="Customers_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="المصروفات" Click="Expenses_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الخزينة والورديات" Click="CashManagement_Click"/>
+      <TextBlock Text="التقارير والإعدادات" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
+      <Button Style="{StaticResource NavButton}" Content="التقارير" Click="Reports_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الإعدادات" Click="Settings_Click"/>
+     </StackPanel>
+    </ScrollViewer>
    </DockPanel>
   </Border>
   <Frame Grid.Column="1" x:Name="MainFrame" NavigationUIVisibility="Hidden" Background="Transparent" Margin="22"/>
