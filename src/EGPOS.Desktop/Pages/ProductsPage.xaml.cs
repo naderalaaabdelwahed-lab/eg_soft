@@ -1,72 +1,11 @@
-using System.Collections.ObjectModel;
-using System.Net.Http;
-using System.Windows.Controls;
-
+using System.Collections.ObjectModel;using System.Net.Http;using System.Net.Http.Json;using System.Windows.Controls;
 namespace EGPOS.Desktop.Pages;
-
-public partial class ProductsPage : Page
-{
-    private sealed class ProductRow
-    {
-        public ProductRow() { }
-        public Guid Id { get; init; }
-        public string Name { get; init; } = string.Empty;
-        public string? Sku { get; init; }
-        public string? CategoryName { get; init; }
-        public decimal SalePrice { get; init; }
-        public decimal TaxRate { get; init; }
-        public bool IsAvailable { get; init; }
-        public string AvailabilityText => IsAvailable ? "متاح" : "غير متاح";
-    }
-
-    private readonly ObservableCollection<ProductRow> _products = [];
-
-    public ProductsPage()
-    {
-        InitializeComponent();
-        ProductsGrid.ItemsSource = _products;
-        Loaded += async (_, _) => await LoadProductsAsync();
-    }
-
-    private async Task LoadProductsAsync()
-    {
-        StatusText.Text = "جارٍ تحميل المنتجات...";
-        try
-        {
-            var rows = await ApiSession.GetFromJsonAsync<List<ProductRow>>("api/menu/products");
-            _products.Clear();
-            if (rows is not null)
-                foreach (var row in rows)
-                    _products.Add(row);
-
-            ApplyFilter();
-            StatusText.Text = $"تم تحميل {_products.Count} منتج.";
-        }
-        catch (HttpRequestException)
-        {
-            StatusText.Text = "تعذر تحميل المنتجات. تحقق من الاتصال وصلاحية الدخول للكاشير.";
-        }
-        catch (TaskCanceledException)
-        {
-            StatusText.Text = "انتهت مهلة تحميل المنتجات.";
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            StatusText.Text = "استجابة المنتجات من الخادم غير صحيحة.";
-        }
-    }
-
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
-
-    private void ApplyFilter()
-    {
-        if (ProductsGrid is null || SearchBox is null) return;
-        var term = SearchBox.Text.Trim();
-        ProductsGrid.ItemsSource = _products.Where(p =>
-            string.IsNullOrEmpty(term) ||
-            p.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
-            (p.Sku?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
-            (p.CategoryName?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false))
-            .ToList();
-    }
+public partial class ProductsPage:Page{
+ private sealed class ProductRow{public Guid Id{get;init;}public string Name{get;init;}="";public string? Sku{get;init;}public string? CategoryName{get;init;}public decimal SalePrice{get;init;}public decimal TaxRate{get;init;}public bool IsAvailable{get;init;}public string AvailabilityText=>IsAvailable?"متاح":"غير متاح";}
+ public sealed class CategoryRow{public Guid Id{get;set;}public string Name{get;set;}="";}
+ private readonly ObservableCollection<ProductRow> _products=[];public ProductsPage(){InitializeComponent();ProductsGrid.ItemsSource=_products;Loaded+=async(_,_)=>{await LoadCategoriesAsync();await LoadProductsAsync();};}
+ private async Task LoadCategoriesAsync(){try{CategoryBox.ItemsSource=await ApiSession.GetFromJsonAsync<List<CategoryRow>>("api/inventory/categories");if(CategoryBox.Items.Count>0)CategoryBox.SelectedIndex=0;}catch{}}
+ private async Task LoadProductsAsync(){StatusText.Text="جار تحميل المنتجات...";try{var rows=await ApiSession.GetFromJsonAsync<List<ProductRow>>("api/menu/products");_products.Clear();if(rows is not null)foreach(var r in rows)_products.Add(r);ApplyFilter();StatusText.Text=$"تم تحميل {_products.Count} منتج";}catch(HttpRequestException){StatusText.Text="تعذر تحميل المنتجات";}catch(TaskCanceledException){StatusText.Text="انتهت مهلة تحميل المنتجات";}}
+ private async void Save_Click(object sender,System.Windows.RoutedEventArgs e){if(string.IsNullOrWhiteSpace(NewName.Text)||!decimal.TryParse(CostBox.Text,out var cost)||!decimal.TryParse(SaleBox.Text,out var sale)||!decimal.TryParse(TaxBox.Text,out var tax)||cost<0||sale<0||tax<0||tax>100){System.Windows.MessageBox.Show("راجع الاسم والتكلفة والسعر والضريبة.");return;}var type=(TypeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"sellable";var payload=new{name=NewName.Text.Trim(),sku=string.IsNullOrWhiteSpace(NewSku.Text)?null:NewSku.Text.Trim(),categoryId=CategoryBox.SelectedValue is Guid cid?(Guid?)cid:null,productType=type,cost,salePrice=sale,taxRate=tax,trackStock=TrackStockBox.IsChecked==true};try{var response=await ApiSession.PostAsJsonAsync("api/inventory/products",payload);if(!response.IsSuccessStatusCode){System.Windows.MessageBox.Show(await response.Content.ReadAsStringAsync());return;}NewName.Clear();NewSku.Clear();CostBox.Text="0";SaleBox.Text="0";TaxBox.Text="0";await LoadProductsAsync();System.Windows.MessageBox.Show("تم حفظ الصنف.");}catch(Exception ex){System.Windows.MessageBox.Show(ex.Message);}}
+ private async void Refresh_Click(object sender,System.Windows.RoutedEventArgs e)=>await LoadProductsAsync();private void SearchBox_TextChanged(object sender,TextChangedEventArgs e)=>ApplyFilter();private void ApplyFilter(){if(ProductsGrid is null||SearchBox is null)return;var term=SearchBox.Text.Trim();ProductsGrid.ItemsSource=_products.Where(p=>string.IsNullOrEmpty(term)||p.Name.Contains(term,StringComparison.CurrentCultureIgnoreCase)||(p.Sku?.Contains(term,StringComparison.CurrentCultureIgnoreCase)??false)||(p.CategoryName?.Contains(term,StringComparison.CurrentCultureIgnoreCase)??false)).ToList();}
 }
