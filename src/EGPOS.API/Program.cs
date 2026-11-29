@@ -371,6 +371,58 @@ app.MapGet("/api/inventory/items", async (
     return Results.Ok(rows);
 });
 
+app.MapGet("/api/inventory/lookups", async (HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "inventory.manage", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT 'product' AS kind, p.id, p.name FROM public.products p
+        WHERE p.organization_id=@org AND p.track_stock=true
+        UNION ALL
+        SELECT 'warehouse', w.id, w.name FROM public.warehouses w
+        WHERE w.organization_id=@org AND (w.branch_id=@branch OR w.branch_id IS NULL) AND w.is_active=true
+        ORDER BY kind,name
+        """,connection);
+    command.Parameters.AddWithValue("org",context.OrganizationId); command.Parameters.AddWithValue("branch",context.BranchId);
+    var products=new List<object>(); var warehouses=new List<object>();
+    await using var reader=await command.ExecuteReaderAsync(ct);
+    while(await reader.ReadAsync(ct)){var item=new {id=reader.GetGuid(1),name=reader.GetString(2)};if(reader.GetString(0)=="product")products.Add(item);else warehouses.Add(item);}
+    return Results.Ok(new {products,warehouses});
+});
+
+app.MapPost("/api/inventory/movement", async (MovementInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);
+    if(context is null) return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+    if(input.Quantity<=0 || input.UnitCost<0 || string.IsNullOrWhiteSpace(input.MovementType) || input.MovementType.Length>40)
+        return Results.BadRequest(new {message="الكمية والتكلفة ونوع الحركة غير صحيحة."});
+    if(input.MovementType is not ("receipt" or "issue" or "adjustment"))
+        return Results.BadRequest(new {message="نوع الحركة غير مدعوم."});
+    await using var connection=await dataSource.OpenConnectionAsync(ct);
+    await using var transaction=await connection.BeginTransactionAsync(System.Data.IsolationLevel.Serializable,ct);
+    await using(var lockCmd=new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext(@key))",connection,transaction))
+    {lockCmd.Parameters.AddWithValue("key",input.ProductId.ToString()+input.WarehouseId.ToString());await lockCmd.ExecuteScalarAsync(ct);}
+    await using(var verify=new NpgsqlCommand("""
+      SELECT 1 FROM public.products p JOIN public.warehouses w ON w.organization_id=p.organization_id
+      WHERE p.id=@product AND p.organization_id=@org AND p.track_stock=true AND w.id=@warehouse
+        AND w.organization_id=@org AND (w.branch_id=@branch OR w.branch_id IS NULL)
+      """,connection,transaction))
+    {verify.Parameters.AddWithValue("product",input.ProductId);verify.Parameters.AddWithValue("warehouse",input.WarehouseId);verify.Parameters.AddWithValue("org",context.OrganizationId);verify.Parameters.AddWithValue("branch",context.BranchId);
+     var exists=await verify.ExecuteScalarAsync(ct);if(exists is null){await transaction.RollbackAsync(ct);return Results.NotFound(new {message="الصنف أو المخزن غير موجود."});}}
+    decimal balance;
+    await using(var balanceCmd=new NpgsqlCommand("SELECT COALESCE(SUM(quantity_in-quantity_out),0) FROM public.stock_movements WHERE organization_id=@org AND branch_id=@branch AND warehouse_id=@warehouse AND product_id=@product",connection,transaction))
+    {balanceCmd.Parameters.AddWithValue("org",context.OrganizationId);balanceCmd.Parameters.AddWithValue("branch",context.BranchId);balanceCmd.Parameters.AddWithValue("warehouse",input.WarehouseId);balanceCmd.Parameters.AddWithValue("product",input.ProductId);balance=(decimal)(await balanceCmd.ExecuteScalarAsync(ct)??0m);}
+    if(input.MovementType=="issue" && input.Quantity>balance){await transaction.RollbackAsync(ct);return Results.BadRequest(new {message="الرصيد الحالي غير كافٍ للصرف."});}
+    await using var insert=new NpgsqlCommand("""
+      INSERT INTO public.stock_movements(organization_id,branch_id,warehouse_id,product_id,movement_type,quantity_in,quantity_out,unit_cost,reference_type,notes)
+      VALUES(@org,@branch,@warehouse,@product,@type,@in,@out,@cost,'manual',@notes)
+      """,connection,transaction);
+    insert.Parameters.AddWithValue("org",context.OrganizationId);insert.Parameters.AddWithValue("branch",context.BranchId);insert.Parameters.AddWithValue("warehouse",input.WarehouseId);insert.Parameters.AddWithValue("product",input.ProductId);insert.Parameters.AddWithValue("type",input.MovementType);insert.Parameters.AddWithValue("in",input.MovementType is "receipt" or "adjustment"?input.Quantity:0m);insert.Parameters.AddWithValue("out",input.MovementType=="issue"?input.Quantity:0m);insert.Parameters.AddWithValue("cost",input.UnitCost);insert.Parameters.AddWithValue("notes",(object?)input.Notes??DBNull.Value);
+    await insert.ExecuteNonQueryAsync(ct);await transaction.CommitAsync(ct);
+    return Results.Ok(new {message="تم تسجيل حركة المخزون."});
+});
+
 app.MapGet("/api/dashboard/summary", async (
     HttpRequest request,
     IHttpClientFactory clients,
@@ -611,4 +663,4 @@ sealed record UserContext(Guid OrganizationId, Guid BranchId);
 sealed record AreaInput(string Name, int SortOrder=0, bool IsActive=true);
 sealed record TableInput(Guid AreaId, string TableNumber, short Capacity=4, bool IsActive=true);
 sealed record LoginRequest(string Email, string Password);
-sealed record RefreshRequest(string RefreshToken);
+sealed record RefreshRequest(string RefreshToken);\nsealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
