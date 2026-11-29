@@ -140,7 +140,7 @@ public partial class SalesPage : Page
             button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
 
-        bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
+        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;\n        bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
         HallWorkspace.Visibility = hallOverview ? Visibility.Visible : Visibility.Collapsed;
         PosWorkspace.Visibility = (_orderMode == "الكل" || _orderMode == "المبيعات" || hallOverview) ? Visibility.Collapsed : Visibility.Visible;
         AllOrdersWorkspace.Visibility = _orderMode == "الكل" ? Visibility.Visible : Visibility.Collapsed;
@@ -297,6 +297,12 @@ public partial class SalesPage : Page
         UpdateCart();
     }
 
+    private void DeliveryFee_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if(decimal.TryParse(DeliveryFeeBox?.Text,NumberStyles.Number,CultureInfo.CurrentCulture,out var fee)&&fee>=0) _deliveryFee=fee;
+        if(TotalText is not null) UpdateCart();
+    }
+
     private void Payment_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not string method) return;
@@ -321,7 +327,7 @@ public partial class SalesPage : Page
         {
             Number = $"#{_nextOrderNumber++:0000}",
             Type = _orderMode,
-            Customer = _orderMode == "الدليفري" ? "عميل دليفري" : (_selectedHallTable is null ? "—" : $"طاولة {_selectedHallTable.TableNumber}"),
+            Customer = _orderMode == "الدليفري" ? (DeliveryCustomerBox?.Text ?? "عميل دليفري") : (_selectedHallTable is null ? "—" : $"طاولة {_selectedHallTable.TableNumber}"),
             Total = GetTotal().ToString("N2") + " ج.م",
             Status = "مكتمل (جلسة)",
             CreatedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm"),
@@ -335,7 +341,7 @@ public partial class SalesPage : Page
         RefreshOrdersView();
         var result = MessageBox.Show("تم حفظ الطلب في سجل الجلسة (ليس في قاعدة البيانات). هل تريد طباعة الإيصال؟","تم تسجيل الطلب",MessageBoxButton.YesNo,MessageBoxImage.Question);
         if(result==MessageBoxResult.Yes) PrintReceipt(row);
-        _cart.Clear(); _discountAmount=0; _deliveryFee=0; UpdateCart();
+        _cart.Clear(); _discountAmount=0; _deliveryFee=0; if(DeliveryFeeBox is not null) DeliveryFeeBox.Text="0"; UpdateCart();
     }
 
 
