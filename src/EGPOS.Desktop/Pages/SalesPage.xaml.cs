@@ -291,6 +291,35 @@ public partial class SalesPage : Page
         }
     }
 
+    private void Discount_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cart.Count == 0)
+        {
+            MessageBox.Show("أضف أصنافًا للطلب قبل تطبيق الخصم.", "الخصم", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var input = new TextBox { Text = _discountAmount.ToString("0.##", CultureInfo.CurrentCulture), Margin = new Thickness(0, 12, 0, 12), Padding = new Thickness(8), FontSize = 16 };
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock { Text = $"قيمة الخصم (الحد الأقصى {GetSubtotal():N2} ج.م):", FontSize = 14, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(input);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var apply = new Button { Content = "تطبيق", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(36, 87, 197)), Foreground = Brushes.White, BorderThickness = new Thickness(0) };
+        var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 8, 16, 8) };
+        buttons.Children.Add(apply); buttons.Children.Add(cancel); panel.Children.Add(buttons);
+        var dialog = new Window { Title = "تحديد خصم", Width = 360, Height = 190, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Window.GetWindow(this), Content = panel, ResizeMode = ResizeMode.NoResize };
+        apply.Click += (_, _) =>
+        {
+            if (!decimal.TryParse(input.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var value) && !decimal.TryParse(input.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out value))
+            { MessageBox.Show("اكتب قيمة خصم صحيحة."); return; }
+            if (value < 0 || value > GetSubtotal())
+            { MessageBox.Show("الخصم يجب أن يكون بين صفر وإجمالي الأصناف."); return; }
+            _discountAmount = value; dialog.DialogResult = true;
+        };
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        if (dialog.ShowDialog() == true) UpdateCart();
+    }
+
     private void ClearOrder_Click(object sender, RoutedEventArgs e)
     {
         _cart.Clear();
