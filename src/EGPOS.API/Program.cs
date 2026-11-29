@@ -451,8 +451,8 @@ app.MapPost("/api/inventory/products", async (ProductInput input, HttpRequest re
  if(string.IsNullOrWhiteSpace(input.Name)||input.Name.Trim().Length>200||input.Cost<0||input.SalePrice<0||input.TaxRate<0||input.TaxRate>100)return Results.BadRequest(new{message="بيانات الصنف غير صحيحة."});
  await using var connection=await dataSource.OpenConnectionAsync(ct);
  await using var command=new NpgsqlCommand("""
- INSERT INTO public.products(organization_id,name,sku,item_category_id,product_type,cost_price,sale_price,tax_rate,track_stock,is_available)
- VALUES(@org,@name,@sku,@category,@type,@cost,@sale,@tax,@track,true) RETURNING id
+ INSERT INTO public.products(organization_id,name,sku,item_category_id,base_unit_id,product_type,cost_price,sale_price,tax_rate,track_stock,is_available)
+ VALUES(@org,@name,@sku,@category,@unit,@type,@cost,@sale,@tax,@track,true) RETURNING id
  """,connection);
  command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("sku",(object?)input.Sku?.Trim()??DBNull.Value);command.Parameters.AddWithValue("category",(object?)input.CategoryId??DBNull.Value);command.Parameters.AddWithValue("type",input.ProductType is "ingredient" or "semi_finished" ?input.ProductType:"sellable");command.Parameters.AddWithValue("cost",input.Cost);command.Parameters.AddWithValue("sale",input.SalePrice);command.Parameters.AddWithValue("tax",input.TaxRate);command.Parameters.AddWithValue("track",input.TrackStock);
  return Results.Ok(new{id=await command.ExecuteScalarAsync(ct)});
@@ -711,5 +711,5 @@ sealed record AreaInput(string Name, int SortOrder=0, bool IsActive=true);
 sealed record TableInput(Guid AreaId, string TableNumber, short Capacity=4, bool IsActive=true);
 sealed record LoginRequest(string Email, string Password);
 sealed record RefreshRequest(string RefreshToken);
-sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock);
+sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock,Guid? BaseUnitId=null);
 sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);\nsealed record UnitInput(string Name,string Abbreviation,string UnitType,short DecimalPlaces=2);
