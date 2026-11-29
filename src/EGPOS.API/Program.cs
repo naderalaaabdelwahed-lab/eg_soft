@@ -698,4 +698,6 @@ sealed record UserContext(Guid OrganizationId, Guid BranchId);
 sealed record AreaInput(string Name, int SortOrder=0, bool IsActive=true);
 sealed record TableInput(Guid AreaId, string TableNumber, short Capacity=4, bool IsActive=true);
 sealed record LoginRequest(string Email, string Password);
-sealed record RefreshRequest(string RefreshToken);\nsealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock);\nsealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
+sealed record RefreshRequest(string RefreshToken);
+sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock);
+sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
