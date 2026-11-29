@@ -712,4 +712,5 @@ sealed record TableInput(Guid AreaId, string TableNumber, short Capacity=4, bool
 sealed record LoginRequest(string Email, string Password);
 sealed record RefreshRequest(string RefreshToken);
 sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock,Guid? BaseUnitId=null);
-sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);\nsealed record UnitInput(string Name,string Abbreviation,string UnitType,short DecimalPlaces=2);
+sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
+sealed record UnitInput(string Name,string Abbreviation,string UnitType,short DecimalPlaces=2);
