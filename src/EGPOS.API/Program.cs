@@ -40,6 +40,36 @@ var app = builder.Build();
 app.UseRouting();
 app.UseRateLimiter();
 
+// Database authentication failures (including Supabase pooler circuit-breaker responses)
+// are surfaced as a temporary service outage, not an unhandled HTTP 500.
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (NpgsqlException ex) when (
+        ex.SqlState == "XX000" ||
+        ex.Message.Contains("ECIRCUITBREAKER", StringComparison.OrdinalIgnoreCase) ||
+        ex.Message.Contains("authentication", StringComparison.OrdinalIgnoreCase))
+    {
+        var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "Database connection temporarily unavailable for {Path}", context.Request.Path);
+        if (!context.Response.HasStarted)
+        {
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsJsonAsync(new
+            {
+                message = "قاعدة البيانات غير متاحة مؤقتًا. انتظر قليلًا ثم حاول مرة أخرى.",
+                code = "database_temporarily_unavailable"
+            });
+        }
+    }
+});
+
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
