@@ -347,6 +347,30 @@ app.MapPut("/api/dining/tables/{id:guid}", async (Guid id, TableInput input, Htt
     return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
 });
 
+app.MapGet("/api/inventory/items", async (
+    HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "inventory.view", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT p.name, p.sku, COALESCE(w.name, 'بدون مخزن'), COALESCE(u.abbreviation, ''),
+               COALESCE(SUM(sm.quantity_in-sm.quantity_out),0), p.cost_price
+        FROM public.products p
+        LEFT JOIN public.units u ON u.id=p.base_unit_id AND u.organization_id=p.organization_id
+        LEFT JOIN public.stock_movements sm ON sm.product_id=p.id AND sm.organization_id=p.organization_id AND sm.branch_id=@branch
+        LEFT JOIN public.warehouses w ON w.id=sm.warehouse_id AND w.organization_id=p.organization_id
+        WHERE p.organization_id=@org AND p.track_stock=TRUE
+        GROUP BY p.id,p.name,p.sku,u.abbreviation,p.cost_price,w.name
+        ORDER BY p.name,w.name
+        """,connection);
+    command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);
+    var rows=new List<object>();
+    await using var reader=await command.ExecuteReaderAsync(ct);
+    while(await reader.ReadAsync(ct)) rows.Add(new {name=reader.GetString(0),sku=reader.IsDBNull(1)?null:reader.GetString(1),warehouse=reader.GetString(2),unit=reader.GetString(3),balance=reader.GetDecimal(4),cost=reader.GetDecimal(5)});
+    return Results.Ok(rows);
+});
+
 app.MapGet("/api/dashboard/summary", async (
     HttpRequest request,
     IHttpClientFactory clients,
