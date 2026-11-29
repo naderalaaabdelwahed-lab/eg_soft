@@ -350,7 +350,7 @@ app.MapPut("/api/dining/tables/{id:guid}", async (Guid id, TableInput input, Htt
 app.MapGet("/api/inventory/items", async (
     HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
 {
-    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "inventory.view", ct);
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "inventory.manage", ct);
     if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
     await using var connection = await dataSource.OpenConnectionAsync(ct);
     await using var command = new NpgsqlCommand("""
