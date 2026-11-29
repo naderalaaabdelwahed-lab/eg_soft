@@ -583,6 +583,8 @@ static string BuildNpgsqlConnectionString(string value)
     }.ConnectionString;
 }
 
-sealed record UserContext(Guid OrganizationId, Guid BranchId);\nsealed record AreaInput(string Name, int SortOrder=0, bool IsActive=true);\nsealed record TableInput(Guid AreaId, string TableNumber, short Capacity=4, bool IsActive=true);
+sealed record UserContext(Guid OrganizationId, Guid BranchId);
+sealed record AreaInput(string Name, int SortOrder=0, bool IsActive=true);
+sealed record TableInput(Guid AreaId, string TableNumber, short Capacity=4, bool IsActive=true);
 sealed record LoginRequest(string Email, string Password);
 sealed record RefreshRequest(string RefreshToken);
