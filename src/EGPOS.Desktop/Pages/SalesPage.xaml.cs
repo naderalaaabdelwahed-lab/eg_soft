@@ -140,7 +140,8 @@ public partial class SalesPage : Page
             button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
 
-        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;\n        bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
+        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
+        bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
         HallWorkspace.Visibility = hallOverview ? Visibility.Visible : Visibility.Collapsed;
         PosWorkspace.Visibility = (_orderMode == "الكل" || _orderMode == "المبيعات" || hallOverview) ? Visibility.Collapsed : Visibility.Visible;
         AllOrdersWorkspace.Visibility = _orderMode == "الكل" ? Visibility.Visible : Visibility.Collapsed;
@@ -413,7 +414,8 @@ public partial class SalesPage : Page
         SalesBreakdownText.Text = "ملخص المبيعات سيظهر بعد ربط سجل الطلبات المحفوظة بقاعدة البيانات.";
     }
 
-    private decimal GetSubtotal() => _cart.Sum(x => x.Price * x.Quantity);\n    private decimal GetTotal() => Math.Max(0, GetSubtotal() - _discountAmount + (_orderMode == "الدليفري" ? _deliveryFee : 0));
+    private decimal GetSubtotal() => _cart.Sum(x => x.Price * x.Quantity);
+    private decimal GetTotal() => Math.Max(0, GetSubtotal() - _discountAmount + (_orderMode == "الدليفري" ? _deliveryFee : 0));
 
     private void UpdateCart()
     {
@@ -447,7 +449,9 @@ public partial class SalesPage : Page
             CartPanel.Children.Add(new Separator());
         }
         ItemsCountText.Text = _cart.Sum(x => x.Quantity).ToString();
-        TotalText.Text = $"{GetTotal():N2} ج.م";\n        DiscountText.Text = $"الخصم: {_discountAmount:N2} ج.م";\n        DeliveryFeeText.Text = $"رسوم التوصيل: {(_orderMode=="الدليفري"?_deliveryFee:0):N2} ج.م";
+        TotalText.Text = $"{GetTotal():N2} ج.م";
+        DiscountText.Text = $"الخصم: {_discountAmount:N2} ج.م";
+        DeliveryFeeText.Text = $"رسوم التوصيل: {(_orderMode=="الدليفري"?_deliveryFee:0):N2} ج.م";
         SaveSelectedTableCart();
         if (_orderMode == "الصالة" && !_hallOrderEntry && HallPreviewPanel is not null) RenderHallPreview();
     }
