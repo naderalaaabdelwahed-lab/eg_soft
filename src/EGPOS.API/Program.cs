@@ -184,13 +184,16 @@ app.MapGet("/api/menu/products", async (
     await using var connection = await dataSource.OpenConnectionAsync(ct);
     await using var command = new NpgsqlCommand("""
         SELECT p.id, p.name, p.sku, p.sale_price, p.tax_rate, p.is_available,
-               p.menu_category_id, c.name AS category_name, p.prep_station_id
+               COALESCE(p.menu_category_id, p.item_category_id) AS category_id,
+               COALESCE(mc.name, ic.name) AS category_name, p.prep_station_id
         FROM public.products p
-        LEFT JOIN public.menu_categories c
-          ON c.id = p.menu_category_id AND c.organization_id = p.organization_id
+        LEFT JOIN public.menu_categories mc
+          ON mc.id = p.menu_category_id AND mc.organization_id = p.organization_id
+        LEFT JOIN public.item_categories ic
+          ON ic.id = p.item_category_id AND ic.organization_id = p.organization_id
         WHERE p.organization_id = @organization_id
           AND p.is_available = TRUE
-        ORDER BY c.sort_order NULLS LAST, p.name
+        ORDER BY COALESCE(mc.sort_order, ic.sort_order) NULLS LAST, p.name
         """, connection);
     command.Parameters.AddWithValue("organization_id", context.OrganizationId);
 
