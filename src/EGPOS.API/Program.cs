@@ -423,6 +423,24 @@ app.MapPost("/api/inventory/movement", async (MovementInput input, HttpRequest r
     return Results.Ok(new {message="تم تسجيل حركة المخزون."});
 });
 
+app.MapGet("/api/inventory/movements", async (HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);
+    if(context is null) return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+    await using var connection=await dataSource.OpenConnectionAsync(ct);
+    await using var command=new NpgsqlCommand("""
+      SELECT sm.created_at,p.name,w.name,sm.movement_type,sm.quantity_in,sm.quantity_out,sm.unit_cost,sm.notes
+      FROM public.stock_movements sm JOIN public.products p ON p.id=sm.product_id AND p.organization_id=sm.organization_id
+      JOIN public.warehouses w ON w.id=sm.warehouse_id AND w.organization_id=sm.organization_id
+      WHERE sm.organization_id=@org AND sm.branch_id=@branch
+      ORDER BY sm.created_at DESC LIMIT 500
+      """,connection);
+    command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);
+    var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);
+    while(await reader.ReadAsync(ct)) rows.Add(new {createdAt=reader.GetFieldValue<DateTimeOffset>(0),product=reader.GetString(1),warehouse=reader.GetString(2),type=reader.GetString(3),quantityIn=reader.GetDecimal(4),quantityOut=reader.GetDecimal(5),cost=reader.GetDecimal(6),notes=reader.IsDBNull(7)?null:reader.GetString(7)});
+    return Results.Ok(rows);
+});
+
 app.MapGet("/api/dashboard/summary", async (
     HttpRequest request,
     IHttpClientFactory clients,
