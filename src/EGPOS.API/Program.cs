@@ -985,7 +985,8 @@ sealed record RefreshRequest(string RefreshToken);
 sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock,Guid? BaseUnitId=null);
 sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
 sealed record UnitInput(string Name,string Abbreviation,string UnitType,short DecimalPlaces=2);
-sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);\nsealed record SupplierInput(string CompanyName,string? ContactName,string? Phone,string? Phone2,string? Email,string? Address,string? TaxNumber,string? SupplierType,string? Notes,decimal OpeningBalance=0,bool IsActive=true);
+sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);
+sealed record SupplierInput(string CompanyName,string? ContactName,string? Phone,string? Phone2,string? Email,string? Address,string? TaxNumber,string? SupplierType,string? Notes,decimal OpeningBalance=0,bool IsActive=true);
 
 sealed record MenuStationInput(string Name,string Type="custom",int SortOrder=0);
 sealed record MenuProductInput(string Name,string? Sku,Guid CategoryId,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock=true,bool IsAvailable=true);
