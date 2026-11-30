@@ -1,5 +1,6 @@
 using System.Windows;
-using System.Windows.Controls;\nusing System.IO;
+using System.Windows.Controls;
+using System.IO;
 
 namespace EGPOS.Desktop.Pages;
 
@@ -10,6 +11,7 @@ public partial class LoginPage : Page
     public LoginPage()
     {
         InitializeComponent();
+        LoadSavedEmail();
         EmailBox.Focus();
     }
 
@@ -44,7 +46,8 @@ public partial class LoginPage : Page
 
     private async void Login_Click(object sender, RoutedEventArgs e)
     {
-        SaveEmailPreference();\n        LoginButton.IsEnabled = false;
+        SaveEmailPreference();
+        LoginButton.IsEnabled = false;
         StatusText.Text = "جارٍ التحقق من بيانات الدخول...";
         var result = await ApiSession.LoginAsync(EmailBox.Text.Trim(), PasswordInput.Password);
         if (result.Success)
