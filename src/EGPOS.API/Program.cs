@@ -727,7 +727,7 @@ static async Task<UserContext?> ResolveUserContextAsync(
         WHERE u.id = @user_id
           AND u.is_active = TRUE
           AND p.code = @permission_code
-          AND (@branch_id IS NULL OR ur.branch_id = @branch_id)
+          AND (CAST(@branch_id AS uuid) IS NULL OR ur.branch_id = @branch_id)
         ORDER BY ur.branch_id
         LIMIT 2
         """, connection);
