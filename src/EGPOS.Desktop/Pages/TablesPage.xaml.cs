@@ -138,7 +138,7 @@ public partial class TablesPage : Page
         }
     }
 
-    private void Table_Click(object sender, RoutedEventArgs e)
+    private void Refresh_Click(object sender, RoutedEventArgs e) => _ = LoadTablesAsync();\n\n    private void Table_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: TableDto table }) return;
         var statusText = table.Status switch
