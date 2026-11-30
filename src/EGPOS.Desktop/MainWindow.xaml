@@ -54,7 +54,7 @@
       <Button Style="{StaticResource NavButton}" Content="المشتريات والموردين" Click="Purchases_Click"/>
       <TextBlock Text="الحسابات والعملاء" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
       <Button Style="{StaticResource NavButton}" Content="الفواتير" Click="Invoices_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="العملاء" Click="Customers_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الموردين" Click="Customers_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المصروفات" Click="Expenses_Click"/>
       <Button Style="{StaticResource NavButton}" Content="الخزينة والورديات" Click="CashManagement_Click"/>
       <TextBlock Text="التقارير والإعدادات" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
