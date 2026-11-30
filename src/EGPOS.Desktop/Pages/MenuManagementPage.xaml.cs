@@ -15,10 +15,10 @@ public partial class MenuManagementPage : System.Windows.Controls.Page
    _stations=await ApiSession.GetFromJsonAsync<List<StationRow>>("api/menu/stations")??new();
    StationCombo.ItemsSource=_stations; StationCombo.SelectedIndex=0;
    _categories=await ApiSession.GetFromJsonAsync<List<CategoryRow>>("api/menu/categories/manage")??new();
-   CategoriesGrid.ItemsSource=_categories;
+   CategoriesGrid.ItemsSource=_categories; CategoriesGrid.SelectedItem=null; EditorPanel.Visibility=Visibility.Collapsed;
   }catch(Exception ex){MessageBox.Show("تعذر تحميل بيانات المنيو: "+ex.Message);}
  }
- private void NewCategory_Click(object sender,System.Windows.RoutedEventArgs e){_editingId=null;CategoryName.Clear();CategoryDescription.Clear();SortOrderBox.Text="0";CategoriesGrid.SelectedItem=null;}
+ private void NewCategory_Click(object sender,System.Windows.RoutedEventArgs e){_editingId=null;CategoryName.Clear();CategoryDescription.Clear();SortOrderBox.Text="0";CategoriesGrid.SelectedItem=null;StationCombo.SelectedIndex=0;EditorTitle.Text="إضافة قسم";EditorPanel.Visibility=Visibility.Visible;CategoryName.Focus();}\n private void CancelEditor_Click(object sender,System.Windows.RoutedEventArgs e){EditorPanel.Visibility=Visibility.Collapsed;CategoriesGrid.SelectedItem=null;_editingId=null;}
  private void Refresh_Click(object sender,System.Windows.RoutedEventArgs e)=>_ = LoadAsync();
  private void CategoriesGrid_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){
   if(CategoriesGrid.SelectedItem is not CategoryRow row)return;
