@@ -1,43 +1,34 @@
-using System.Net.Http;
 using System.Net.Http.Json;
 using System.Windows;
-using System.Text.Json;
-
+using System.Windows.Controls;
 namespace EGPOS.Desktop.Pages;
-public partial class MenuManagementPage : System.Windows.Controls.Page
+public partial class MenuManagementPage : Page
 {
- private List<CategoryRow> _categories=new();
- private List<StationRow> _stations=new();
- private Guid? _editingId;
+ private List<StationRow> _stations=new(); private List<CategoryRow> _categories=new(); private List<ProductRow> _products=new();
+ private Guid? _stationId,_categoryId,_productId;
  public MenuManagementPage(){InitializeComponent();Loaded+=async(_,_)=>await LoadAsync();}
  private async Task LoadAsync(){
   try{
-   _stations=await ApiSession.GetFromJsonAsync<List<StationRow>>("api/menu/stations")??new();
-   StationCombo.ItemsSource=_stations; StationCombo.SelectedIndex=0;
-   _categories=await ApiSession.GetFromJsonAsync<List<CategoryRow>>("api/menu/categories/manage")??new();
-   CategoriesGrid.ItemsSource=_categories; CategoriesGrid.SelectedItem=null; EditorPanel.Visibility=Visibility.Collapsed;
-  }catch(Exception ex){MessageBox.Show("تعذر تحميل بيانات المنيو: "+ex.Message);}
+   _stations=await ApiSession.GetFromJsonAsync<List<StationRow>>("api/menu/stations")??new(); StationsGrid.ItemsSource=_stations; CategoryStationCombo.ItemsSource=_stations;
+   _categories=await ApiSession.GetFromJsonAsync<List<CategoryRow>>("api/menu/categories/manage")??new();CategoriesGrid.ItemsSource=_categories;ProductCategoryCombo.ItemsSource=_categories.Where(c=>c.IsActive).ToList();
+   _products=await ApiSession.GetFromJsonAsync<List<ProductRow>>("api/menu/products/manage")??new();ProductsGrid.ItemsSource=_products;
+   StationsGrid.SelectedItem=null;CategoriesGrid.SelectedItem=null;ProductsGrid.SelectedItem=null;
+  }catch(Exception ex){MessageBox.Show("تعذر تحميل إدارة المنيو: "+ex.Message);}
  }
- private void NewCategory_Click(object sender,System.Windows.RoutedEventArgs e){_editingId=null;CategoryName.Clear();CategoryDescription.Clear();SortOrderBox.Text="0";CategoriesGrid.SelectedItem=null;StationCombo.SelectedIndex=0;EditorTitle.Text="إضافة قسم";EditorPanel.Visibility=Visibility.Visible;CategoryName.Focus();}
- private void CancelEditor_Click(object sender,System.Windows.RoutedEventArgs e){EditorPanel.Visibility=Visibility.Collapsed;CategoriesGrid.SelectedItem=null;_editingId=null;}
- private void Refresh_Click(object sender,System.Windows.RoutedEventArgs e)=>_ = LoadAsync();
- private void CategoriesGrid_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){
-  if(CategoriesGrid.SelectedItem is not CategoryRow row)return;
-  _editingId=row.Id;CategoryName.Text=row.Name;CategoryDescription.Text=row.Description??"";SortOrderBox.Text=row.SortOrder.ToString();
-  StationCombo.SelectedItem=_stations.FirstOrDefault(s=>s.Id==row.StationId);
- }
- private async void SaveCategory_Click(object sender,System.Windows.RoutedEventArgs e){
-  if(string.IsNullOrWhiteSpace(CategoryName.Text)){MessageBox.Show("اسم القسم مطلوب");return;}
-  if(!int.TryParse(SortOrderBox.Text,out var sort)){MessageBox.Show("الترتيب يجب أن يكون رقمًا");return;}
-  var payload=new{ name=CategoryName.Text.Trim(),description=CategoryDescription.Text.Trim(),sortOrder=sort,isActive=_editingId is null?true:(CategoriesGrid.SelectedItem as CategoryRow)?.IsActive??true,prepStationId=(StationCombo.SelectedItem as StationRow)?.Id};
-  try{
-   HttpResponseMessage response;
-   if(_editingId is Guid id) response=await ApiSession.Client.PutAsJsonAsync($"api/menu/categories/manage/{id}",payload);
-   else response=await ApiSession.Client.PostAsJsonAsync("api/menu/categories/manage",payload);
-   response.EnsureSuccessStatusCode();await LoadAsync();NewCategory_Click(sender,e);MessageBox.Show("تم حفظ القسم");
-  }catch(Exception ex){MessageBox.Show("فشل حفظ القسم: "+ex.Message);}
- }
- public async void ToggleCategoryStatus_Click(object sender,System.Windows.RoutedEventArgs e){}
+ private void Refresh_Click(object s,RoutedEventArgs e)=>_ = LoadAsync();
+ private void NewStation_Click(object s,RoutedEventArgs e){_stationId=null;StationNameBox.Clear();StationTypeBox.Clear();StationSortBox.Text="0";StationsGrid.SelectedItem=null;}
+ private void StationsGrid_SelectionChanged(object s,SelectionChangedEventArgs e){if(StationsGrid.SelectedItem is not StationRow r)return;_stationId=r.Id;StationNameBox.Text=r.Name;StationTypeBox.Text=r.Type;StationSortBox.Text=r.SortOrder.ToString();}
+ private async void SaveStation_Click(object s,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(StationNameBox.Text)||!int.TryParse(StationSortBox.Text,out var sort)){MessageBox.Show("اسم المحطة والترتيب مطلوبان");return;}var payload=new{name=StationNameBox.Text.Trim(),type=StationTypeBox.Text.Trim(),sortOrder=sort};try{HttpResponseMessage r=_stationId is Guid id?await ApiSession.Client.PutAsJsonAsync($"api/menu/stations/manage/{id}",payload):await ApiSession.Client.PostAsJsonAsync("api/menu/stations/manage",payload);r.EnsureSuccessStatusCode();await LoadAsync();MessageBox.Show("تم حفظ محطة التحضير");}catch(Exception ex){MessageBox.Show("فشل الحفظ: "+ex.Message);}}
+ private async void DeleteStation_Click(object s,RoutedEventArgs e){if(_stationId is not Guid id){MessageBox.Show("حدد محطة أولًا");return;}if(MessageBox.Show("تعطيل محطة التحضير؟","تأكيد",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;try{var r=await ApiSession.Client.DeleteAsync($"api/menu/stations/manage/{id}");r.EnsureSuccessStatusCode();await LoadAsync();MessageBox.Show("تم تعطيل المحطة");}catch(Exception ex){MessageBox.Show("تعذر التعطيل: "+ex.Message);}}
+ private void NewCategory_Click(object s,RoutedEventArgs e){_categoryId=null;CategoryName.Clear();CategoryDescription.Clear();CategorySortBox.Text="0";CategoryStationCombo.SelectedIndex=0;CategoriesGrid.SelectedItem=null;}
+ private void CategoriesGrid_SelectionChanged(object s,SelectionChangedEventArgs e){if(CategoriesGrid.SelectedItem is not CategoryRow r)return;_categoryId=r.Id;CategoryName.Text=r.Name;CategoryDescription.Text=r.Description??"";CategorySortBox.Text=r.SortOrder.ToString();CategoryStationCombo.SelectedItem=_stations.FirstOrDefault(x=>x.Id==r.StationId);}
+ private async void SaveCategory_Click(object s,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(CategoryName.Text)||!int.TryParse(CategorySortBox.Text,out var sort)){MessageBox.Show("اسم القسم والترتيب مطلوبان");return;}var payload=new{name=CategoryName.Text.Trim(),description=CategoryDescription.Text.Trim(),sortOrder=sort,isActive=_categoryId is null?true:(CategoriesGrid.SelectedItem as CategoryRow)?.IsActive??true,prepStationId=(CategoryStationCombo.SelectedItem as StationRow)?.Id};try{HttpResponseMessage r=_categoryId is Guid id?await ApiSession.Client.PutAsJsonAsync($"api/menu/categories/manage/{id}",payload):await ApiSession.Client.PostAsJsonAsync("api/menu/categories/manage",payload);r.EnsureSuccessStatusCode();await LoadAsync();MessageBox.Show("تم حفظ القسم");}catch(Exception ex){MessageBox.Show("فشل حفظ القسم: "+ex.Message);}}
+ private async void DeleteCategory_Click(object s,RoutedEventArgs e){if(_categoryId is not Guid id){MessageBox.Show("حدد قسمًا أولًا");return;}if(MessageBox.Show("تعطيل القسم؟","تأكيد",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;try{var r=await ApiSession.Client.DeleteAsync($"api/menu/categories/manage/{id}");r.EnsureSuccessStatusCode();await LoadAsync();MessageBox.Show("تم تعطيل القسم");}catch(Exception ex){MessageBox.Show("تعذر التعطيل: "+ex.Message);}}
+ private void NewProduct_Click(object s,RoutedEventArgs e){_productId=null;ProductNameBox.Clear();ProductSkuBox.Clear();ProductPriceBox.Text="0";ProductCostBox.Text="0";ProductTaxBox.Text="0";ProductTrackStockCheck.IsChecked=true;ProductCategoryCombo.SelectedIndex=0;ProductsGrid.SelectedItem=null;}
+ private void ProductsGrid_SelectionChanged(object s,SelectionChangedEventArgs e){if(ProductsGrid.SelectedItem is not ProductRow r)return;_productId=r.Id;ProductNameBox.Text=r.Name;ProductSkuBox.Text=r.Sku??"";ProductPriceBox.Text=r.SalePrice.ToString();ProductCostBox.Text=r.Cost.ToString();ProductTaxBox.Text=r.TaxRate.ToString();ProductTrackStockCheck.IsChecked=r.TrackStock;ProductCategoryCombo.SelectedItem=_categories.FirstOrDefault(c=>c.Id==r.CategoryId);}
+ private async void SaveProduct_Click(object s,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(ProductNameBox.Text)||ProductCategoryCombo.SelectedItem is not CategoryRow cat||!decimal.TryParse(ProductPriceBox.Text,out var sale)||!decimal.TryParse(ProductCostBox.Text,out var cost)||!decimal.TryParse(ProductTaxBox.Text,out var tax)){MessageBox.Show("راجع الاسم والقسم والأسعار");return;}var payload=new{name=ProductNameBox.Text.Trim(),sku=ProductSkuBox.Text.Trim(),categoryId=cat.Id,cost,salePrice=sale,taxRate=tax,trackStock=ProductTrackStockCheck.IsChecked==true,isAvailable=_productId is null?true:(ProductsGrid.SelectedItem as ProductRow)?.IsAvailable??true};try{HttpResponseMessage r=_productId is Guid id?await ApiSession.Client.PutAsJsonAsync($"api/menu/products/manage/{id}",payload):await ApiSession.Client.PostAsJsonAsync("api/menu/products/manage",payload);r.EnsureSuccessStatusCode();await LoadAsync();MessageBox.Show("تم حفظ الصنف");}catch(Exception ex){MessageBox.Show("فشل حفظ الصنف: "+ex.Message);}}
+ private async void DeleteProduct_Click(object s,RoutedEventArgs e){if(_productId is not Guid id){MessageBox.Show("حدد صنفًا أولًا");return;}if(MessageBox.Show("تعطيل الصنف؟","تأكيد",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;try{var r=await ApiSession.Client.DeleteAsync($"api/menu/products/manage/{id}");r.EnsureSuccessStatusCode();await LoadAsync();MessageBox.Show("تم تعطيل الصنف");}catch(Exception ex){MessageBox.Show("تعذر التعطيل: "+ex.Message);}}
  private record StationRow(Guid Id,string Name,string Type,int SortOrder);
  private record CategoryRow(Guid Id,string Name,string? Description,int SortOrder,bool IsActive,Guid? StationId,string? StationName);
+ private record ProductRow(Guid Id,string Name,string? Sku,Guid? CategoryId,string CategoryName,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock,bool IsAvailable);
 }
