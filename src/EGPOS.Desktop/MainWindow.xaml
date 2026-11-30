@@ -48,6 +48,7 @@
       <TextBlock Text="إدارة الأصناف والمخزون" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
       <Button Style="{StaticResource NavButton}" Content="إدارة المنيو" Click="MenuManagement_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المنتجات" Click="Products_Click"/>
+      <Button Style="{StaticResource NavButton}" Content="الوصفات والتصنيع" Click="Recipes_Click"/>
       <Button Style="{StaticResource NavButton}" Content="وحدات القياس" Click="Units_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المخزون" Click="Inventory_Click"/>
       <Button Style="{StaticResource NavButton}" Content="المشتريات والموردين" Click="Purchases_Click"/>
