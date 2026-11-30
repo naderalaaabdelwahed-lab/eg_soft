@@ -41,6 +41,7 @@ var app = builder.Build();
 // Idempotent schema bootstrap for recipe/production tables.
 // This prevents the recipes API from failing when the SQL migration hasn't been manually applied.
 await using (var schemaConnection = await app.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync())
+{
 await using (var schemaCommand = new NpgsqlCommand("""
     CREATE TABLE IF NOT EXISTS public.recipes (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -104,8 +105,11 @@ await using (var schemaCommand = new NpgsqlCommand("""
     CREATE INDEX IF NOT EXISTS idx_recipe_components_recipe ON public.recipe_components(recipe_id);
     CREATE INDEX IF NOT EXISTS idx_production_batches_branch ON public.production_batches(organization_id,branch_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_recipe_ledger_ref ON public.recipe_inventory_ledger(reference_type,reference_id);
-    """, schemaConnection);
-await schemaCommand.ExecuteNonQueryAsync();
+    """, schemaConnection))
+{
+    await schemaCommand.ExecuteNonQueryAsync();
+}
+}
 app.UseRouting();
 app.UseRateLimiter();
 
