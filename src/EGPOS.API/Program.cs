@@ -325,6 +325,52 @@ app.MapPut("/api/menu/categories/manage/{id:guid}", async (Guid id,MenuCategoryI
  return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
 });
 
+
+app.MapPost("/api/menu/stations/manage", async (MenuStationInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.Name))return Results.BadRequest(new{message="اسم محطة التحضير مطلوب"});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);
+ await using var command=new NpgsqlCommand("INSERT INTO public.prep_stations(organization_id,branch_id,name,station_type,sort_order,is_active) VALUES(@org,@branch,@name,@type,@sort,true) RETURNING id",connection);
+ command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("type",string.IsNullOrWhiteSpace(input.Type)?"custom":input.Type.Trim());command.Parameters.AddWithValue("sort",input.SortOrder);
+ return Results.Ok(new{id=await command.ExecuteScalarAsync(ct)});
+});
+app.MapPut("/api/menu/stations/manage/{id:guid}", async (Guid id,MenuStationInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.Name))return Results.BadRequest(new{message="اسم محطة التحضير مطلوب"});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("UPDATE public.prep_stations SET name=@name,station_type=@type,sort_order=@sort WHERE id=@id AND organization_id=@org AND (branch_id=@branch OR branch_id IS NULL)",connection);
+ command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("type",string.IsNullOrWhiteSpace(input.Type)?"custom":input.Type.Trim());command.Parameters.AddWithValue("sort",input.SortOrder);
+ return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+app.MapDelete("/api/menu/stations/manage/{id:guid}",async(Guid id,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("UPDATE public.prep_stations SET is_active=false WHERE id=@id AND organization_id=@org AND (branch_id=@branch OR branch_id IS NULL)",connection);command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+app.MapDelete("/api/menu/categories/manage/{id:guid}",async(Guid id,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("UPDATE public.menu_categories SET is_active=false WHERE id=@id AND organization_id=@org",connection);command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+app.MapGet("/api/menu/products/manage",async(HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("SELECT p.id,p.name,p.sku,p.menu_category_id,COALESCE(c.name,''),p.cost_price,p.sale_price,p.tax_rate,p.track_stock,p.is_available FROM public.products p LEFT JOIN public.menu_categories c ON c.id=p.menu_category_id AND c.organization_id=p.organization_id WHERE p.organization_id=@org ORDER BY c.sort_order,c.name,p.name",connection);command.Parameters.AddWithValue("org",context.OrganizationId);
+ var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),name=reader.GetString(1),sku=reader.IsDBNull(2)?null:reader.GetString(2),categoryId=reader.IsDBNull(3)?(Guid?)null:reader.GetGuid(3),categoryName=reader.GetString(4),cost=reader.GetDecimal(5),salePrice=reader.GetDecimal(6),taxRate=reader.GetDecimal(7),trackStock=reader.GetBoolean(8),isAvailable=reader.GetBoolean(9)});return Results.Ok(rows);
+});
+app.MapPost("/api/menu/products/manage",async(MenuProductInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.Name)||input.SalePrice<0||input.Cost<0||input.TaxRate<0||input.TaxRate>100)return Results.BadRequest(new{message="بيانات الصنف غير صحيحة"});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("INSERT INTO public.products(organization_id,name,sku,menu_category_id,product_type,cost_price,sale_price,tax_rate,track_stock,is_available) VALUES(@org,@name,@sku,@category,'sellable',@cost,@sale,@tax,@track,true) RETURNING id",connection);
+ command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("sku",(object?)input.Sku?.Trim()??DBNull.Value);command.Parameters.AddWithValue("category",input.CategoryId);command.Parameters.AddWithValue("cost",input.Cost);command.Parameters.AddWithValue("sale",input.SalePrice);command.Parameters.AddWithValue("tax",input.TaxRate);command.Parameters.AddWithValue("track",input.TrackStock);return Results.Ok(new{id=await command.ExecuteScalarAsync(ct)});
+});
+app.MapPut("/api/menu/products/manage/{id:guid}",async(Guid id,MenuProductInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.Name)||input.SalePrice<0||input.Cost<0||input.TaxRate<0||input.TaxRate>100)return Results.BadRequest(new{message="بيانات الصنف غير صحيحة"});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("UPDATE public.products SET name=@name,sku=@sku,menu_category_id=@category,cost_price=@cost,sale_price=@sale,tax_rate=@tax,track_stock=@track,is_available=@active,updated_at=now() WHERE id=@id AND organization_id=@org",connection);
+ command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("sku",(object?)input.Sku?.Trim()??DBNull.Value);command.Parameters.AddWithValue("category",input.CategoryId);command.Parameters.AddWithValue("cost",input.Cost);command.Parameters.AddWithValue("sale",input.SalePrice);command.Parameters.AddWithValue("tax",input.TaxRate);command.Parameters.AddWithValue("track",input.TrackStock);command.Parameters.AddWithValue("active",input.IsAvailable);return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+app.MapDelete("/api/menu/products/manage/{id:guid}",async(Guid id,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("UPDATE public.products SET is_available=false,updated_at=now() WHERE id=@id AND organization_id=@org",connection);command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+
 app.MapGet("/api/dining/tables", async (
     HttpRequest request,
     IHttpClientFactory clients,
@@ -787,3 +833,6 @@ sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string Produ
 sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
 sealed record UnitInput(string Name,string Abbreviation,string UnitType,short DecimalPlaces=2);
 sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);
+
+sealed record MenuStationInput(string Name,string Type="custom",int SortOrder=0);
+sealed record MenuProductInput(string Name,string? Sku,Guid CategoryId,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock=true,bool IsAvailable=true);
