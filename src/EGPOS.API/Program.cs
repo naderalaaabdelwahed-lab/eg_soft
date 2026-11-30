@@ -105,6 +105,24 @@ await using (var schemaCommand = new NpgsqlCommand("""
     CREATE INDEX IF NOT EXISTS idx_recipe_components_recipe ON public.recipe_components(recipe_id);
     CREATE INDEX IF NOT EXISTS idx_production_batches_branch ON public.production_batches(organization_id,branch_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_recipe_ledger_ref ON public.recipe_inventory_ledger(reference_type,reference_id);
+    CREATE TABLE IF NOT EXISTS public.suppliers (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+      company_name text NOT NULL,
+      contact_name text,
+      phone text,
+      phone2 text,
+      email text,
+      address text,
+      tax_number text,
+      supplier_type text,
+      notes text,
+      opening_balance numeric NOT NULL DEFAULT 0,
+      is_active boolean NOT NULL DEFAULT true,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_suppliers_org_name ON public.suppliers(organization_id,company_name);
     """, schemaConnection))
 {
     await schemaCommand.ExecuteNonQueryAsync();
@@ -705,6 +723,24 @@ app.MapGet("/api/inventory/categories",async(HttpRequest request,IHttpClientFact
  var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
  await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("SELECT id,name FROM public.item_categories WHERE organization_id=@org AND is_active=true ORDER BY name",connection);command.Parameters.AddWithValue("org",context.OrganizationId);var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),name=reader.GetString(1)});return Results.Ok(rows);
 });
+app.MapGet("/api/suppliers", async (HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ await using var connection=await dataSource.OpenConnectionAsync(ct);
+ await using var command=new NpgsqlCommand("SELECT id,company_name,contact_name,phone,phone2,email,address,tax_number,supplier_type,notes,opening_balance,is_active,created_at FROM public.suppliers WHERE organization_id=@org ORDER BY company_name",connection);command.Parameters.AddWithValue("org",context.OrganizationId);
+ var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),companyName=reader.GetString(1),contactName=reader.IsDBNull(2)?null:reader.GetString(2),phone=reader.IsDBNull(3)?null:reader.GetString(3),phone2=reader.IsDBNull(4)?null:reader.GetString(4),email=reader.IsDBNull(5)?null:reader.GetString(5),address=reader.IsDBNull(6)?null:reader.GetString(6),taxNumber=reader.IsDBNull(7)?null:reader.GetString(7),supplierType=reader.IsDBNull(8)?null:reader.GetString(8),notes=reader.IsDBNull(9)?null:reader.GetString(9),openingBalance=reader.GetDecimal(10),isActive=reader.GetBoolean(11),createdAt=reader.GetFieldValue<DateTimeOffset>(12)});return Results.Ok(rows);
+});
+app.MapPost("/api/suppliers",async(SupplierInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.CompanyName)||input.CompanyName.Trim().Length>200)return Results.BadRequest(new{message="اسم الشركة/المورد مطلوب."});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("INSERT INTO public.suppliers(organization_id,company_name,contact_name,phone,phone2,email,address,tax_number,supplier_type,notes,opening_balance,is_active) VALUES(@org,@company,@contact,@phone,@phone2,@email,@address,@tax,@type,@notes,@balance,@active) RETURNING id",connection);
+ command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("company",input.CompanyName.Trim());command.Parameters.AddWithValue("contact",(object?)input.ContactName?.Trim()??DBNull.Value);command.Parameters.AddWithValue("phone",(object?)input.Phone?.Trim()??DBNull.Value);command.Parameters.AddWithValue("phone2",(object?)input.Phone2?.Trim()??DBNull.Value);command.Parameters.AddWithValue("email",(object?)input.Email?.Trim()??DBNull.Value);command.Parameters.AddWithValue("address",(object?)input.Address?.Trim()??DBNull.Value);command.Parameters.AddWithValue("tax",(object?)input.TaxNumber?.Trim()??DBNull.Value);command.Parameters.AddWithValue("type",(object?)input.SupplierType?.Trim()??DBNull.Value);command.Parameters.AddWithValue("notes",(object?)input.Notes?.Trim()??DBNull.Value);command.Parameters.AddWithValue("balance",input.OpeningBalance);command.Parameters.AddWithValue("active",input.IsActive);return Results.Ok(new{id=await command.ExecuteScalarAsync(ct)});
+});
+app.MapPut("/api/suppliers/{id:guid}",async(Guid id,SupplierInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.CompanyName))return Results.BadRequest(new{message="اسم الشركة/المورد مطلوب."});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);await using var command=new NpgsqlCommand("UPDATE public.suppliers SET company_name=@company,contact_name=@contact,phone=@phone,phone2=@phone2,email=@email,address=@address,tax_number=@tax,supplier_type=@type,notes=@notes,opening_balance=@balance,is_active=@active,updated_at=now() WHERE id=@id AND organization_id=@org",connection);
+ command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("company",input.CompanyName.Trim());command.Parameters.AddWithValue("contact",(object?)input.ContactName?.Trim()??DBNull.Value);command.Parameters.AddWithValue("phone",(object?)input.Phone?.Trim()??DBNull.Value);command.Parameters.AddWithValue("phone2",(object?)input.Phone2?.Trim()??DBNull.Value);command.Parameters.AddWithValue("email",(object?)input.Email?.Trim()??DBNull.Value);command.Parameters.AddWithValue("address",(object?)input.Address?.Trim()??DBNull.Value);command.Parameters.AddWithValue("tax",(object?)input.TaxNumber?.Trim()??DBNull.Value);command.Parameters.AddWithValue("type",(object?)input.SupplierType?.Trim()??DBNull.Value);command.Parameters.AddWithValue("notes",(object?)input.Notes?.Trim()??DBNull.Value);command.Parameters.AddWithValue("balance",input.OpeningBalance);command.Parameters.AddWithValue("active",input.IsActive);return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
 app.MapGet("/api/dashboard/summary", async (
     HttpRequest request,
     IHttpClientFactory clients,
@@ -949,7 +985,7 @@ sealed record RefreshRequest(string RefreshToken);
 sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock,Guid? BaseUnitId=null);
 sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
 sealed record UnitInput(string Name,string Abbreviation,string UnitType,short DecimalPlaces=2);
-sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);
+sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);\nsealed record SupplierInput(string CompanyName,string? ContactName,string? Phone,string? Phone2,string? Email,string? Address,string? TaxNumber,string? SupplierType,string? Notes,decimal OpeningBalance=0,bool IsActive=true);
 
 sealed record MenuStationInput(string Name,string Type="custom",int SortOrder=0);
 sealed record MenuProductInput(string Name,string? Sku,Guid CategoryId,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock=true,bool IsAvailable=true);
