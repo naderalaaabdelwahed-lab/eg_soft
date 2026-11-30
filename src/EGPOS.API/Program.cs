@@ -880,4 +880,7 @@ sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,
 
 sealed record MenuStationInput(string Name,string Type="custom",int SortOrder=0);
 sealed record MenuProductInput(string Name,string? Sku,Guid CategoryId,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock=true,bool IsAvailable=true);
-sealed record RecipeComponentInput(Guid IngredientProductId,decimal Quantity);\nsealed record RecipeInput(string Name,Guid OutputProductId,string Type,decimal YieldQuantity,List<RecipeComponentInput> Components,string? Notes=null);\nsealed record ProductionComponentInput(Guid IngredientProductId,decimal PlannedQuantity,decimal ActualQuantity,decimal UnitCost);\nsealed record ProductionInput(Guid? RecipeId,Guid OutputProductId,decimal PlannedQuantity,decimal ActualQuantity,List<ProductionComponentInput> Components,string? Notes=null);
+sealed record RecipeComponentInput(Guid IngredientProductId,decimal Quantity);
+sealed record RecipeInput(string Name,Guid OutputProductId,string Type,decimal YieldQuantity,List<RecipeComponentInput> Components,string? Notes=null);
+sealed record ProductionComponentInput(Guid IngredientProductId,decimal PlannedQuantity,decimal ActualQuantity,decimal UnitCost);
+sealed record ProductionInput(Guid? RecipeId,Guid OutputProductId,decimal PlannedQuantity,decimal ActualQuantity,List<ProductionComponentInput> Components,string? Notes=null);
