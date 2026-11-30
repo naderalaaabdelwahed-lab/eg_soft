@@ -122,6 +122,21 @@ await using (var schemaCommand = new NpgsqlCommand("""
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS company_name text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS contact_name text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS phone text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS phone2 text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS email text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS address text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS tax_number text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS supplier_type text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS notes text;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS opening_balance numeric NOT NULL DEFAULT 0;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+    UPDATE public.suppliers SET company_name='Supplier ' || id::text WHERE company_name IS NULL OR trim(company_name)='';
+    ALTER TABLE public.suppliers ALTER COLUMN company_name SET NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_suppliers_org_name ON public.suppliers(organization_id,company_name);
     """, schemaConnection))
 {
