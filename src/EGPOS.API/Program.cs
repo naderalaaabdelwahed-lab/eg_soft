@@ -283,6 +283,48 @@ app.MapGet("/api/menu/categories", async (
     return Results.Ok(categories);
 });
 
+
+app.MapGet("/api/menu/stations", async (HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
+ if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ await using var connection=await dataSource.OpenConnectionAsync(ct);
+ await using var command=new NpgsqlCommand("SELECT id,name,station_type,sort_order FROM public.prep_stations WHERE organization_id=@org AND (branch_id IS NULL OR branch_id=@branch) AND is_active=true ORDER BY sort_order,name",connection);
+ command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);
+ var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);
+ while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),name=reader.GetString(1),type=reader.GetString(2),sortOrder=reader.GetInt32(3)});
+ return Results.Ok(rows);
+});
+app.MapGet("/api/menu/categories/manage", async (HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);
+ if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ await using var connection=await dataSource.OpenConnectionAsync(ct);
+ await using var command=new NpgsqlCommand("SELECT c.id,c.name,c.description,c.sort_order,c.is_active,c.prep_station_id,s.name FROM public.menu_categories c LEFT JOIN public.prep_stations s ON s.id=c.prep_station_id WHERE c.organization_id=@org ORDER BY c.sort_order,c.name",connection);
+ command.Parameters.AddWithValue("org",context.OrganizationId);
+ var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);
+ while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),name=reader.GetString(1),description=reader.IsDBNull(2)?null:reader.GetString(2),sortOrder=reader.GetInt32(3),isActive=reader.GetBoolean(4),stationId=reader.IsDBNull(5)?(Guid?)null:reader.GetGuid(5),stationName=reader.IsDBNull(6)?null:reader.GetString(6)});
+ return Results.Ok(rows);
+});
+app.MapPost("/api/menu/categories/manage", async (MenuCategoryInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);
+ if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.Name))return Results.BadRequest(new{message="اسم القسم مطلوب"});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);
+ await using var command=new NpgsqlCommand("INSERT INTO public.menu_categories(organization_id,name,description,sort_order,is_active,prep_station_id) VALUES(@org,@name,@desc,@sort,true,@station) RETURNING id",connection);
+ command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("desc",(object?)input.Description??DBNull.Value);command.Parameters.AddWithValue("sort",input.SortOrder);command.Parameters.AddWithValue("station",(object?)input.PrepStationId??DBNull.Value);
+ return Results.Ok(new{id=await command.ExecuteScalarAsync(ct)});
+});
+app.MapPut("/api/menu/categories/manage/{id:guid}", async (Guid id,MenuCategoryInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{
+ var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"inventory.manage",ct);
+ if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+ if(string.IsNullOrWhiteSpace(input.Name))return Results.BadRequest(new{message="اسم القسم مطلوب"});
+ await using var connection=await dataSource.OpenConnectionAsync(ct);
+ await using var command=new NpgsqlCommand("UPDATE public.menu_categories SET name=@name,description=@desc,sort_order=@sort,is_active=@active,prep_station_id=@station WHERE id=@id AND organization_id=@org",connection);
+ command.Parameters.AddWithValue("id",id);command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("name",input.Name.Trim());command.Parameters.AddWithValue("desc",(object?)input.Description??DBNull.Value);command.Parameters.AddWithValue("sort",input.SortOrder);command.Parameters.AddWithValue("active",input.IsActive);command.Parameters.AddWithValue("station",(object?)input.PrepStationId??DBNull.Value);
+ return await command.ExecuteNonQueryAsync(ct)>0?Results.Ok():Results.NotFound();
+});
+
 app.MapGet("/api/dining/tables", async (
     HttpRequest request,
     IHttpClientFactory clients,
@@ -744,3 +786,4 @@ sealed record RefreshRequest(string RefreshToken);
 sealed record ProductInput(string Name,string? Sku,Guid? CategoryId,string ProductType,decimal Cost,decimal SalePrice,decimal TaxRate,bool TrackStock,Guid? BaseUnitId=null);
 sealed record MovementInput(Guid ProductId,Guid WarehouseId,decimal Quantity,decimal UnitCost,string MovementType,string? Notes);
 sealed record UnitInput(string Name,string Abbreviation,string UnitType,short DecimalPlaces=2);
+sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);
