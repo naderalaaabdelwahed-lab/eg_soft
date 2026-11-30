@@ -15,7 +15,7 @@
      <StackPanel>
       <TextBlock Text="إنشاء أو تعديل وصفة" FontSize="18" FontWeight="Bold" Foreground="#17243B" Margin="0,0,0,10"/>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-       <StackPanel Grid.Column="0" Margin="0,0,12,0"><TextBlock Text="اسم الوصفة"/><TextBox x:Name="NameBox"/><TextBlock Text="المنتج الناتج"/><ComboBox x:Name="OutputCombo" DisplayMemberPath="Name"/><TextBlock Text="نوع الوصفة"/><ComboBox x:Name="TypeCombo"><ComboBoxItem Content="تصنيع (منتج نصف مصنع)" Tag="production" IsSelected="True"/><ComboBoxItem Content="وصفة بيع" Tag="sales"/></StackPanel>
+       <StackPanel Grid.Column="0" Margin="0,0,12,0"><TextBlock Text="اسم الوصفة"/><TextBox x:Name="NameBox"/><TextBlock Text="المنتج الناتج"/><ComboBox x:Name="OutputCombo" DisplayMemberPath="Name"/><TextBlock Text="نوع الوصفة"/><ComboBox x:Name="TypeCombo"><ComboBoxItem Content="تصنيع (منتج نصف مصنع)" Tag="production" IsSelected="True"/><ComboBoxItem Content="وصفة بيع" Tag="sales"/></ComboBox></StackPanel>
        <StackPanel Grid.Column="1" Margin="12,0,0,0"><TextBlock Text="كمية الناتج المرجعية"/><TextBox x:Name="YieldBox" Text="1"/><TextBlock Text="اختر مكونًا"/><ComboBox x:Name="IngredientCombo" DisplayMemberPath="Name"/><TextBlock Text="كمية المكون"/><TextBox x:Name="QtyBox" Text="1"/><Button Content="＋ إضافة مكون" Click="Add_Click" Background="#E8F1FF" Foreground="#174EA6" HorizontalAlignment="Right"/></StackPanel>
       </Grid>
       <TextBlock Text="مكونات الوصفة" FontWeight="Bold" Margin="0,4,0,8"/>
