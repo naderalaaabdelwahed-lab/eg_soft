@@ -69,6 +69,8 @@ public partial class SalesPage : Page
     private decimal _discountAmount;
     private decimal _deliveryFee;
     private int _nextOrderNumber = 1;
+    private int _tableSaveVersion;
+    private bool _tableSaveWorkerRunning;
 
     private sealed class OrderListRow
     {
@@ -515,6 +517,7 @@ public partial class SalesPage : Page
         
         DeliveryFeeText.Text = $"رسوم التوصيل: {(_orderMode=="الدليفري"?_deliveryFee:0):N2} ج.م";
         SaveSelectedTableCart();
+        if (_orderMode == "الصالة" && _selectedHallTable is not null && _cart.Count > 0) QueueTableOrderSave();
         if (_orderMode == "الصالة" && !_hallOrderEntry && HallPreviewPanel is not null) RenderHallPreview();
     }
 
