@@ -71,6 +71,7 @@ public partial class SalesPage : Page
     private int _nextOrderNumber = 1;
     private int _tableSaveVersion;
     private bool _tableSaveWorkerRunning;
+    private int _lastTableSavedVersion;
 
     private sealed class OrderListRow
     {
