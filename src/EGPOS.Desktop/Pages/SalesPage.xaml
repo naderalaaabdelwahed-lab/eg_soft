@@ -66,10 +66,15 @@
       <TextBlock x:Name="DeliveryFeeText" Text="رسوم التوصيل: 0.00 ج.م" Foreground="#758197" Margin="0,0,0,6"/>
       <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="الإجمالي" FontSize="17" FontWeight="Bold"/><TextBlock x:Name="TotalText" Grid.Column="1" Text="0.00 ج.م" FontSize="20" FontWeight="Bold" Foreground="#2457C5"/></Grid>
       <StackPanel x:Name="DeliveryDetailsPanel" Visibility="Collapsed" Margin="0,0,0,8">
-       <TextBlock Text="اسم العميل / الهاتف / العنوان" Foreground="#758197" Margin="0,0,0,4"/>
-       <TextBox x:Name="DeliveryCustomerBox" Height="34" Padding="8" ToolTip="اسم العميل"/><TextBox x:Name="DeliveryPhoneBox" Height="34" Padding="8" Margin="0,4,0,0" ToolTip="رقم الهاتف"/><TextBox x:Name="DeliveryAddressBox" Height="54" Padding="8" Margin="0,4,0,0" ToolTip="عنوان الدليفري" TextWrapping="Wrap" AcceptsReturn="True"/>
-       <TextBlock Text="رسوم التوصيل" Foreground="#758197" Margin="0,5,0,4"/>
-       <TextBox x:Name="DeliveryFeeBox" Height="34" Padding="8" Text="0" TextChanged="DeliveryFee_TextChanged"/>
+       <TextBlock Text="بيانات العميل" FontSize="15" FontWeight="Bold" Foreground="#17243B" Margin="0,0,0,8"/>
+       <TextBlock Text="اسم العميل (اختياري)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,0,0,3"/>
+       <TextBox x:Name="DeliveryCustomerBox" Height="38" Padding="8" ToolTip="اكتب اسم العميل هنا" />
+       <TextBlock Text="رقم الهاتف" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryPhoneBox" Height="38" Padding="8" ToolTip="اكتب رقم هاتف العميل هنا"/>
+       <TextBlock Text="العنوان (للدليفري)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryAddressBox" Height="62" Padding="8" ToolTip="اكتب عنوان التوصيل هنا" TextWrapping="Wrap" AcceptsReturn="True"/>
+       <TextBlock Text="رسوم التوصيل (ج.م)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryFeeBox" Height="38" Padding="8" Text="0" ToolTip="رسوم التوصيل بالجنيه المصري" TextChanged="DeliveryFee_TextChanged"/>
       </StackPanel>
       <TextBlock Text="طريقة الدفع" FontSize="11" Foreground="#758197" Margin="0,8,0,6"/>
       <UniformGrid Columns="3"><Button x:Name="CashButton" Content="نقدي" Tag="نقدي" Click="Payment_Click" Padding="9" Margin="2" Background="#EAF0FF" Foreground="#2457C5" BorderThickness="0"/><Button Content="فيزا" Tag="فيزا" Click="Payment_Click" Padding="9" Margin="2"/><Button Content="محفظة" Tag="محفظة" Click="Payment_Click" Padding="9" Margin="2"/></UniformGrid>
