@@ -642,7 +642,14 @@ public partial class SalesPage : Page
         if (_selectedHallTable is null) { MessageBox.Show("اختار طاولة أولًا.", "الصالة", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         if (sender is Button button && button.Tag?.ToString() == "cash")
         {
-            if (_cart.Count == 0) MessageBox.Show("الطاولة لا تحتوي طلبًا محليًا.", "سداد", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (_cart.Count == 0)
+            {
+                if (_tableCarts.TryGetValue(_selectedHallTable.Id, out var local))
+                    _cart.AddRange(local.Select(x=>new CartItem(x.ProductId,x.Name,x.Price){Quantity=x.Quantity}));
+                else _cart.AddRange(GetSavedHallOrderCart(_selectedHallTable));
+                UpdateCart();
+            }
+            if (_cart.Count == 0) MessageBox.Show("الطاولة لا تحتوي طلبًا محفوظًا أو محليًا.", "سداد", MessageBoxButton.OK, MessageBoxImage.Information);
             else Checkout_Click(sender, e);
             return;
         }
