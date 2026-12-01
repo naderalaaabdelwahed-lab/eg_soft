@@ -22,6 +22,9 @@ public partial class SalesPage : Page
 
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
     private sealed record PosOrderItemRequest(Guid ProductId, int Quantity);
+    private sealed class DbOrderDto { public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
+    private sealed class DbOrderItemDto { public string Name {get;set;}=""; public int Quantity {get;set;} public decimal Price {get;set;} }
+    private sealed class SalesSummaryDto { public decimal Total {get;set;} public long Orders {get;set;} public decimal DeliveryFees {get;set;} public long Cancelled {get;set;} }
 
     private sealed class ProductDto
     {
@@ -92,6 +95,7 @@ public partial class SalesPage : Page
         UpdateCart();
         _ = LoadMenuAsync();
         _ = RefreshTablesCountAsync();
+        _ = LoadDatabaseOrdersAsync();
     }
 
     private void Management_Click(object sender, RoutedEventArgs e)
@@ -153,8 +157,8 @@ public partial class SalesPage : Page
         AllOrdersWorkspace.Visibility = _orderMode == "الكل" ? Visibility.Visible : Visibility.Collapsed;
         SalesWorkspace.Visibility = _orderMode == "المبيعات" ? Visibility.Visible : Visibility.Collapsed;
         if (_orderMode == "الصالة") { if (hallOverview) RenderHallTables(); else OrderModeText.Text = $"طلب صالة — طاولة {_selectedHallTable?.TableNumber ?? "—"}"; }
-        if (_orderMode == "الكل") RefreshOrdersView();
-        if (_orderMode == "المبيعات") LoadSalesSummary();
+        if (_orderMode == "الكل") _ = LoadDatabaseOrdersAsync();
+        if (_orderMode == "المبيعات") _ = LoadSalesSummaryAsync();
     }
 
     private async Task LoadMenuAsync()
@@ -376,15 +380,30 @@ public partial class SalesPage : Page
         try { var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders",payload); if(!response.IsSuccessStatusCode){MessageBox.Show("فشل حفظ الطلب في قاعدة البيانات. لم يتم تسجيله.","خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;} }
         catch(Exception ex){MessageBox.Show("فشل حفظ الطلب: "+ex.Message,"خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;}
         var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
-        _orders.Insert(0,row); RefreshOrdersView(); var result=MessageBox.Show("تم حفظ الطلب في قاعدة البيانات. هل تريد طباعة الإيصال؟","تم تسجيل الطلب",MessageBoxButton.YesNo,MessageBoxImage.Question);if(result==MessageBoxResult.Yes)PrintReceipt(row);
+        await LoadDatabaseOrdersAsync(); var result=MessageBox.Show("تم حفظ الطلب في قاعدة البيانات. هل تريد طباعة الإيصال؟","تم تسجيل الطلب",MessageBoxButton.YesNo,MessageBoxImage.Question);if(result==MessageBoxResult.Yes)PrintReceipt(row);
         _cart.Clear();if(_selectedHallTable is not null)_tableCarts.Remove(_selectedHallTable.Id);_discountAmount=0;_deliveryFee=0;if(DeliveryFeeBox is not null)DeliveryFeeBox.Text="0";UpdateCart();await RefreshTablesCountAsync();BackToHall_Click(sender,e);
     }
 
-    private void RefreshOrders_Click(object sender, RoutedEventArgs e) => RefreshOrdersView();
+    private void RefreshOrders_Click(object sender, RoutedEventArgs e) => _ = LoadDatabaseOrdersAsync();
     private void OrdersSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshOrdersView();
     private void OrdersFilter_Changed(object sender, SelectionChangedEventArgs e) => RefreshOrdersView();
     private void OrdersDate_Changed(object sender, SelectionChangedEventArgs e) => RefreshOrdersView();
 
+    private async Task LoadDatabaseOrdersAsync()
+    {
+        try {
+            var saved=await ApiSession.GetFromJsonAsync<List<DbOrderDto>>("api/pos/orders");
+            _orders.Clear();
+            if(saved is not null) foreach(var o in saved) {
+                var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
+                var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=0,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,i.Quantity,i.Price)).ToList() });
+            }
+            _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
+            RefreshOrdersView();
+            if(_orderMode=="الصالة"&&!_hallOrderEntry)RenderHallTables();
+        } catch(Exception ex) { MessageBox.Show("تعذر تحميل الطلبات من قاعدة البيانات: "+ex.Message); }
+    }
     private void RefreshOrdersView()
     {
         if (OrdersGrid is null || OrdersSearchBox is null) return;
@@ -439,14 +458,18 @@ public partial class SalesPage : Page
 
     private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();
 
-    private void LoadSalesSummary()
+    private async Task LoadSalesSummaryAsync()
     {
-        SalesTotalValue.Text = "0.00 ج.م";
-        SalesOrdersValue.Text = "0";
-        DeliveryFeesValue.Text = "0.00 ج.م";
-        CancelledOrdersValue.Text = "0";
-        SalesBreakdownText.Text = "ملخص المبيعات سيظهر بعد ربط سجل الطلبات المحفوظة بقاعدة البيانات.";
+        try {
+            var from=SalesFromDate.SelectedDate?.ToString("yyyy-MM-dd")??DateTime.Today.ToString("yyyy-MM-dd");
+            var to=SalesToDate.SelectedDate?.ToString("yyyy-MM-dd")??DateTime.Today.ToString("yyyy-MM-dd");
+            var summary=await ApiSession.GetFromJsonAsync<SalesSummaryDto>($"api/pos/sales-summary?from={from}&to={to}");
+            if(summary is null)return;
+            SalesTotalValue.Text=summary.Total.ToString("N2")+" ج.م";SalesOrdersValue.Text=summary.Orders.ToString();DeliveryFeesValue.Text=summary.DeliveryFees.ToString("N2")+" ج.م";CancelledOrdersValue.Text=summary.Cancelled.ToString();
+            SalesBreakdownText.Text="التقرير مرتبط بالطلبات المكتملة/المقدمة المسجلة في قاعدة البيانات.";
+        } catch(Exception ex) { SalesBreakdownText.Text="تعذر تحميل تقرير المبيعات: "+ex.Message; }
     }
+    private void LoadSalesSummary() => _ = LoadSalesSummaryAsync();
 
     private decimal GetSubtotal() => _cart.Sum(x => x.Price * x.Quantity);
     private decimal GetTotal() => Math.Max(0, GetSubtotal() - _discountAmount + (_orderMode == "الدليفري" ? _deliveryFee : 0));
