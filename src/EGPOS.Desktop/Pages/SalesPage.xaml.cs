@@ -17,6 +17,7 @@ public partial class SalesPage : Page
         public string Name { get; } = name;
         public decimal Price { get; } = price;
         public int Quantity { get; set; } = 1;
+        public string Note { get; set; } = string.Empty;
     }
 
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
@@ -143,7 +144,9 @@ public partial class SalesPage : Page
             button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
 
-        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
+        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = (_orderMode == "الدليفري" || _orderMode == "التيك أواي") ? Visibility.Visible : Visibility.Collapsed;
+        if (DeliveryFeeBox is not null) DeliveryFeeBox.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
+        if (DeliveryAddressBox is not null) DeliveryAddressBox.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
         bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
         HallWorkspace.Visibility = hallOverview ? Visibility.Visible : Visibility.Collapsed;
         PosWorkspace.Visibility = (_orderMode == "الكل" || _orderMode == "المبيعات" || hallOverview) ? Visibility.Collapsed : Visibility.Visible;
@@ -214,16 +217,16 @@ public partial class SalesPage : Page
         ProductsPanel.Children.Clear();
         foreach (var product in _products)
         {
-            var card = new StackPanel();
+            var card = new StackPanel { MinHeight = 105 };
             card.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(242, 246, 255)),
                 CornerRadius = new CornerRadius(8),
-                Height = 72,
+                Height = 42,
                 Child = new TextBlock
                 {
                     Text = "🍽️",
-                    FontSize = 30,
+                    FontSize = 22,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
@@ -233,7 +236,7 @@ public partial class SalesPage : Page
                 Text = product.Name,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)),
-                Margin = new Thickness(0, 9, 0, 4),
+                Margin = new Thickness(0, 4, 0, 3),
                 TextWrapping = TextWrapping.Wrap
             });
             card.Children.Add(new TextBlock
@@ -250,6 +253,8 @@ public partial class SalesPage : Page
                 Content = card
             };
             button.Click += Product_Click;
+            button.MinHeight = 105;
+            button.MaxHeight = 125;
             ProductsPanel.Children.Add(button);
         }
         FilterProducts();
@@ -323,6 +328,16 @@ public partial class SalesPage : Page
         if (dialog.ShowDialog() == true) UpdateCart();
     }
 
+    private void EditItemNote(CartItem item)
+    {
+        var input = new TextBox { Text = item.Note, Margin = new Thickness(12), Padding = new Thickness(8), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 90 };
+        var save = new Button { Content = "حفظ التعليق", Padding = new Thickness(10), Margin = new Thickness(12) };
+        var panel = new StackPanel(); panel.Children.Add(input); panel.Children.Add(save);
+        var dialog = new Window { Title = "تعليق على " + item.Name, Width = 340, Height = 220, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel };
+        save.Click += (_, _) => { item.Note = input.Text.Trim(); dialog.DialogResult = true; };
+        if (dialog.ShowDialog() == true) UpdateCart();
+    }
+
     private void ClearOrder_Click(object sender, RoutedEventArgs e)
     {
         _cart.Clear();
@@ -352,7 +367,12 @@ public partial class SalesPage : Page
     {
         if (_cart.Count == 0) { MessageBox.Show("أضف صنفًا واحدًا على الأقل قبل إتمام البيع."); return; }
         var orderType = _orderMode == "الصالة" ? "dine_in" : _orderMode == "الدليفري" ? "delivery" : "takeaway";
-        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, _discountAmount, _orderMode == "الدليفري" ? _deliveryFee : 0, DeliveryCustomerBox?.Text, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList());
+        var customerName = DeliveryCustomerBox?.Text?.Trim();
+        var phone = DeliveryPhoneBox?.Text?.Trim();
+        var address = DeliveryAddressBox?.Text?.Trim();
+        if (_orderMode == "الدليفري" && (string.IsNullOrWhiteSpace(customerName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(address))) { MessageBox.Show("الدليفري يتطلب اسم العميل ورقم الهاتف والعنوان."); return; }
+        var orderNotes = string.Join(" | ", new[]{customerName,phone,address}.Where(s=>!string.IsNullOrWhiteSpace(s))) + string.Join(" ", _cart.Where(i=>!string.IsNullOrWhiteSpace(i.Note)).Select(i=>$"[{i.Name}: {i.Note}]"));
+        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, 0, _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList());
         try { var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders",payload); if(!response.IsSuccessStatusCode){MessageBox.Show("فشل حفظ الطلب في قاعدة البيانات. لم يتم تسجيله.","خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;} }
         catch(Exception ex){MessageBox.Show("فشل حفظ الطلب: "+ex.Message,"خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;}
         var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
@@ -446,17 +466,22 @@ public partial class SalesPage : Page
             var details = new StackPanel();
             details.Children.Add(new TextBlock { Text = item.Name, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)) });
             details.Children.Add(new TextBlock { Text = $"{item.Price:N2} × {item.Quantity} = {item.Price * item.Quantity:N2} ج.م", FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(135, 146, 165)), Margin = new Thickness(0, 3, 0, 0) });
+            if (!string.IsNullOrWhiteSpace(item.Note)) details.Children.Add(new TextBlock { Text = "ملاحظة: " + item.Note, Foreground = Brushes.DarkOrange, FontSize = 11 });
+            details.MouseLeftButtonDown += (_, ev) => { if (ev.ClickCount == 2) EditItemNote(item); };
+            details.ToolTip = "اضغط مرتين لإضافة تعليق";
             Grid.SetColumn(details, 0);
             row.Children.Add(details);
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var qtyBox = new TextBox { Text = item.Quantity.ToString(), Width = 42, Height = 30, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(2), Tag = item };
+            qtyBox.LostFocus += (_, _) => { if (int.TryParse(qtyBox.Text, out var q) && q > 0) item.Quantity = q; else qtyBox.Text = item.Quantity.ToString(); UpdateCart(); };
             var minus = new Button { Content = "−", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
             minus.Click += (_, _) => { if (item.Quantity > 1) item.Quantity--; else _cart.Remove(item); UpdateCart(); };
             var plus = new Button { Content = "+", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
             plus.Click += (_, _) => { item.Quantity++; UpdateCart(); };
             var remove = new Button { Content = "×", Tag = item, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(2), Foreground = Brushes.Firebrick };
             remove.Click += (_, _) => { _cart.Remove(item); UpdateCart(); };
-            actions.Children.Add(minus); actions.Children.Add(plus); actions.Children.Add(remove);
+            actions.Children.Add(minus); actions.Children.Add(qtyBox); actions.Children.Add(plus); actions.Children.Add(remove);
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
             CartPanel.Children.Add(row);
@@ -464,7 +489,7 @@ public partial class SalesPage : Page
         }
         ItemsCountText.Text = _cart.Sum(x => x.Quantity).ToString();
         TotalText.Text = $"{GetTotal():N2} ج.م";
-        DiscountText.Text = $"الخصم: {_discountAmount:N2} ج.م";
+        
         DeliveryFeeText.Text = $"رسوم التوصيل: {(_orderMode=="الدليفري"?_deliveryFee:0):N2} ج.م";
         SaveSelectedTableCart();
         if (_orderMode == "الصالة" && !_hallOrderEntry && HallPreviewPanel is not null) RenderHallPreview();
