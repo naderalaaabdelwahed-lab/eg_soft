@@ -23,7 +23,7 @@ public partial class SalesPage : Page
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
     private sealed record PosOrderItemRequest(Guid ProductId, int Quantity);
     private sealed class DbOrderDto { public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
-    private sealed class DbOrderItemDto { public string Name {get;set;}=""; public int Quantity {get;set;} public decimal Price {get;set;} }
+    private sealed class DbOrderItemDto { public string Name {get;set;}=""; public decimal Quantity {get;set;} public decimal Price {get;set;} }
     private sealed class SalesSummaryDto { public decimal Total {get;set;} public long Orders {get;set;} public decimal DeliveryFees {get;set;} public long Cancelled {get;set;} }
 
     private sealed class ProductDto
@@ -397,7 +397,7 @@ public partial class SalesPage : Page
             if(saved is not null) foreach(var o in saved) {
                 var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
                 var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
-                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=0,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,i.Quantity,i.Price)).ToList() });
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=0,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
@@ -532,7 +532,7 @@ public partial class SalesPage : Page
         HallTablesGrid.Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(Math.Max(1, _diningTables.Count) * 1.25)), 3, 8);
         foreach (var table in _diningTables)
         {
-            bool localOrder = _tableCarts.TryGetValue(table.Id, out var items) && items.Count > 0;
+            bool localOrder = (_tableCarts.TryGetValue(table.Id, out var items) && items.Count > 0) || GetSavedHallOrderCart(table).Count > 0;
             var status = localOrder ? "مشغولة (طلب محلي)" : table.Status switch
             {
                 "available" => "متاحة",
@@ -557,6 +557,12 @@ public partial class SalesPage : Page
         else RenderHallPreview();
     }
 
+    private List<CartItem> GetSavedHallOrderCart(TableSummaryDto table)
+    {
+        var order=_orders.FirstOrDefault(o=>o.Type=="صالة"&&o.Customer==$"طاولة {table.TableNumber}"&&(o.Status=="open"||o.Status=="held"||o.Status=="sent"||o.Status=="preparing"||o.Status=="ready"));
+        if(order is null)return [];
+        return order.Items.Select(i=>{var product=_products.FirstOrDefault(p=>p.Name==i.Name);return new CartItem(product?.Id??Guid.Empty,i.Name,i.Price){Quantity=i.Quantity};}).ToList();
+    }
     private void HallTable_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: TableSummaryDto table }) return;
@@ -565,6 +571,7 @@ public partial class SalesPage : Page
         _cart.Clear();
         if (_tableCarts.TryGetValue(table.Id, out var saved))
             _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
+        else _cart.AddRange(GetSavedHallOrderCart(table));
         RenderHallTables();
     }
 
@@ -587,11 +594,10 @@ public partial class SalesPage : Page
     {
         _hallOrderEntry = true;
         _orderMode = "الصالة";
+        _cart.Clear();
         if (_tableCarts.TryGetValue(_selectedHallTable!.Id, out var saved))
-        {
-            _cart.Clear();
             _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
-        }
+        else _cart.AddRange(GetSavedHallOrderCart(_selectedHallTable));
         UpdateCart();
         UpdateOrderMode();
     }
@@ -603,7 +609,7 @@ public partial class SalesPage : Page
         HallOrderTitle.Text = _selectedHallTable is null ? "طلب الطاولة" : $"طلب الطاولة رقم {_selectedHallTable.TableNumber}";
         HallOrderHint.Text = _selectedHallTable is null ? "اختار طاولة لعرض الطلب" : $"المنطقة: {_selectedHallTable.AreaName} — السعة: {_selectedHallTable.Capacity}";
         HallPreviewPanel.Children.Clear();
-        List<CartItem> items = _selectedHallTable is not null && _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : new List<CartItem>();
+        List<CartItem> items = _selectedHallTable is null ? new List<CartItem>() : _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : GetSavedHallOrderCart(_selectedHallTable);
         if (items.Count == 0)
         {
             HallPreviewPanel.Children.Add(new TextBlock { Text = "لا يوجد طلب محلي على هذه الطاولة. ضغطتان على الطاولة لبدء الطلب.", Foreground = new SolidColorBrush(Color.FromRgb(135,146,165)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12,25,12,25), TextWrapping = TextWrapping.Wrap });
