@@ -21,7 +21,8 @@ public partial class SalesPage : Page
 
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
     private sealed record PosOrderItemRequest(Guid ProductId, int Quantity);
-\n    private sealed class ProductDto
+
+    private sealed class ProductDto
     {
         public ProductDto() { }
         public Guid Id { get; set; }
