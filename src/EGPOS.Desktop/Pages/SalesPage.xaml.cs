@@ -19,7 +19,7 @@ public partial class SalesPage : Page
         public int Quantity { get; set; } = 1;
     }
 
-    private sealed class ProductDto
+    private sealed record PosOrderRequest(string OrderType,Guid? TableId,decimal Discount,decimal DeliveryFee,string? Notes,List<PosOrderItemRequest> Items);\n    private sealed record PosOrderItemRequest(Guid ProductId,int Quantity);\n\n    private sealed class ProductDto
     {
         public ProductDto() { }
         public Guid Id { get; set; }
@@ -345,35 +345,17 @@ public partial class SalesPage : Page
         }
     }
 
-    private void Checkout_Click(object sender, RoutedEventArgs e)
+    private async void Checkout_Click(object sender, RoutedEventArgs e)
     {
-        if (_cart.Count == 0)
-        {
-            MessageBox.Show("أضف صنفًا واحدًا على الأقل قبل إتمام البيع.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var row = new OrderListRow
-        {
-            Number = $"#{_nextOrderNumber++:0000}",
-            Type = _orderMode,
-            Customer = _orderMode == "الدليفري" ? (DeliveryCustomerBox?.Text ?? "عميل دليفري") : (_selectedHallTable is null ? "—" : $"طاولة {_selectedHallTable.TableNumber}"),
-            Total = GetTotal().ToString("N2") + " ج.م",
-            Status = "مكتمل (جلسة)",
-            CreatedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm"),
-            CreatedAtLocal = DateTime.Now,
-            Discount = _discountAmount,
-            DeliveryFee = _orderMode == "الدليفري" ? _deliveryFee : 0,
-            Payment = _paymentMode,
-            Items = _cart.Select(i => (i.Name,i.Quantity,i.Price)).ToList()
-        };
-        _orders.Insert(0,row);
-        RefreshOrdersView();
-        var result = MessageBox.Show("تم حفظ الطلب في سجل الجلسة (ليس في قاعدة البيانات). هل تريد طباعة الإيصال؟","تم تسجيل الطلب",MessageBoxButton.YesNo,MessageBoxImage.Question);
-        if(result==MessageBoxResult.Yes) PrintReceipt(row);
-        _cart.Clear(); _discountAmount=0; _deliveryFee=0; if(DeliveryFeeBox is not null) DeliveryFeeBox.Text="0"; UpdateCart();
+        if (_cart.Count == 0) { MessageBox.Show("أضف صنفًا واحدًا على الأقل قبل إتمام البيع."); return; }
+        var orderType = _orderMode == "الصالة" ? "dine_in" : _orderMode == "الدليفري" ? "delivery" : "takeaway";
+        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, _discountAmount, _orderMode == "الدليفري" ? _deliveryFee : 0, DeliveryCustomerBox?.Text, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList());
+        try { var response = await ApiSession.PostAsJsonAsync("api/pos/orders",payload); if(!response.IsSuccessStatusCode){MessageBox.Show("فشل حفظ الطلب في قاعدة البيانات. لم يتم تسجيله.","خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;} }
+        catch(Exception ex){MessageBox.Show("فشل حفظ الطلب: "+ex.Message,"خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;}
+        var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
+        _orders.Insert(0,row); RefreshOrdersView(); var result=MessageBox.Show("تم حفظ الطلب في قاعدة البيانات. هل تريد طباعة الإيصال؟","تم تسجيل الطلب",MessageBoxButton.YesNo,MessageBoxImage.Question);if(result==MessageBoxResult.Yes)PrintReceipt(row);
+        _cart.Clear();if(_selectedHallTable is not null)_tableCarts.Remove(_selectedHallTable.Id);_discountAmount=0;_deliveryFee=0;if(DeliveryFeeBox is not null)DeliveryFeeBox.Text="0";UpdateCart();await RefreshTablesCountAsync();BackToHall_Click(sender,e);
     }
-
 
     private void RefreshOrders_Click(object sender, RoutedEventArgs e) => RefreshOrdersView();
     private void OrdersSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshOrdersView();
