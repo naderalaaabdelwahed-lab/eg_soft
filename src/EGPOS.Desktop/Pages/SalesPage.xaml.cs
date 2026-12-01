@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 
 namespace EGPOS.Desktop.Pages;
 
@@ -16,7 +17,14 @@ public partial class SalesPage : Page
         public string Name { get; } = name;
         public decimal Price { get; } = price;
         public int Quantity { get; set; } = 1;
+        public string Note { get; set; } = string.Empty;
     }
+
+    private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
+    private sealed record PosOrderItemRequest(Guid ProductId, int Quantity);
+    private sealed class DbOrderDto { public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
+    private sealed class DbOrderItemDto { public string Name {get;set;}=""; public decimal Quantity {get;set;} public decimal Price {get;set;} }
+    private sealed class SalesSummaryDto { public decimal Total {get;set;} public long Orders {get;set;} public decimal DeliveryFees {get;set;} public long Cancelled {get;set;} }
 
     private sealed class ProductDto
     {
@@ -58,6 +66,12 @@ public partial class SalesPage : Page
     private readonly List<CategoryDto> _categories = [];
     private string _orderMode = "الصالة";
     private string _paymentMode = "نقدي";
+    private decimal _discountAmount;
+    private decimal _deliveryFee;
+    private int _nextOrderNumber = 1;
+    private int _tableSaveVersion;
+    private bool _tableSaveWorkerRunning;
+    private int _lastTableSavedVersion;
 
     private sealed class OrderListRow
     {
@@ -66,6 +80,10 @@ public partial class SalesPage : Page
         public string Customer { get; init; } = string.Empty;
         public string Total { get; init; } = string.Empty;
         public string Status { get; init; } = string.Empty;
+        public decimal Discount { get; init; }
+        public decimal DeliveryFee { get; init; }
+        public string Payment { get; init; } = string.Empty;
+        public List<(string Name,int Quantity,decimal Price)> Items { get; init; } = [];
         public string CreatedAt { get; init; } = string.Empty;
         public DateTime CreatedAtLocal { get; init; }
     }
@@ -80,6 +98,7 @@ public partial class SalesPage : Page
         UpdateCart();
         _ = LoadMenuAsync();
         _ = RefreshTablesCountAsync();
+        _ = LoadDatabaseOrdersAsync();
     }
 
     private void Management_Click(object sender, RoutedEventArgs e)
@@ -132,14 +151,17 @@ public partial class SalesPage : Page
             button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
 
+        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = (_orderMode == "الدليفري" || _orderMode == "التيك أواي") ? Visibility.Visible : Visibility.Collapsed;
+        if (DeliveryFeeBox is not null) DeliveryFeeBox.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
+        if (DeliveryAddressBox is not null) DeliveryAddressBox.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
         bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
         HallWorkspace.Visibility = hallOverview ? Visibility.Visible : Visibility.Collapsed;
         PosWorkspace.Visibility = (_orderMode == "الكل" || _orderMode == "المبيعات" || hallOverview) ? Visibility.Collapsed : Visibility.Visible;
         AllOrdersWorkspace.Visibility = _orderMode == "الكل" ? Visibility.Visible : Visibility.Collapsed;
         SalesWorkspace.Visibility = _orderMode == "المبيعات" ? Visibility.Visible : Visibility.Collapsed;
         if (_orderMode == "الصالة") { if (hallOverview) RenderHallTables(); else OrderModeText.Text = $"طلب صالة — طاولة {_selectedHallTable?.TableNumber ?? "—"}"; }
-        if (_orderMode == "الكل") RefreshOrdersView();
-        if (_orderMode == "المبيعات") LoadSalesSummary();
+        if (_orderMode == "الكل") _ = LoadDatabaseOrdersAsync();
+        if (_orderMode == "المبيعات") _ = LoadSalesSummaryAsync();
     }
 
     private async Task LoadMenuAsync()
@@ -202,16 +224,16 @@ public partial class SalesPage : Page
         ProductsPanel.Children.Clear();
         foreach (var product in _products)
         {
-            var card = new StackPanel();
+            var card = new StackPanel { MinHeight = 105 };
             card.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(242, 246, 255)),
                 CornerRadius = new CornerRadius(8),
-                Height = 72,
+                Height = 42,
                 Child = new TextBlock
                 {
                     Text = "🍽️",
-                    FontSize = 30,
+                    FontSize = 22,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
@@ -221,7 +243,7 @@ public partial class SalesPage : Page
                 Text = product.Name,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)),
-                Margin = new Thickness(0, 9, 0, 4),
+                Margin = new Thickness(0, 4, 0, 3),
                 TextWrapping = TextWrapping.Wrap
             });
             card.Children.Add(new TextBlock
@@ -238,6 +260,8 @@ public partial class SalesPage : Page
                 Content = card
             };
             button.Click += Product_Click;
+            button.MinHeight = 105;
+            button.MaxHeight = 125;
             ProductsPanel.Children.Add(button);
         }
         FilterProducts();
@@ -282,11 +306,56 @@ public partial class SalesPage : Page
         }
     }
 
+    private void Discount_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cart.Count == 0)
+        {
+            MessageBox.Show("أضف أصنافًا للطلب قبل تطبيق الخصم.", "الخصم", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var input = new TextBox { Text = _discountAmount.ToString("0.##", CultureInfo.CurrentCulture), Margin = new Thickness(0, 12, 0, 12), Padding = new Thickness(8), FontSize = 16 };
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock { Text = $"قيمة الخصم (الحد الأقصى {GetSubtotal():N2} ج.م):", FontSize = 14, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(input);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var apply = new Button { Content = "تطبيق", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(36, 87, 197)), Foreground = Brushes.White, BorderThickness = new Thickness(0) };
+        var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 8, 16, 8) };
+        buttons.Children.Add(apply); buttons.Children.Add(cancel); panel.Children.Add(buttons);
+        var dialog = new Window { Title = "تحديد خصم", Width = 360, Height = 190, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Window.GetWindow(this), Content = panel, ResizeMode = ResizeMode.NoResize };
+        apply.Click += (_, _) =>
+        {
+            if (!decimal.TryParse(input.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var value) && !decimal.TryParse(input.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out value))
+            { MessageBox.Show("اكتب قيمة خصم صحيحة."); return; }
+            if (value < 0 || value > GetSubtotal())
+            { MessageBox.Show("الخصم يجب أن يكون بين صفر وإجمالي الأصناف."); return; }
+            _discountAmount = value; dialog.DialogResult = true;
+        };
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        if (dialog.ShowDialog() == true) UpdateCart();
+    }
+
+    private void EditItemNote(CartItem item)
+    {
+        var input = new TextBox { Text = item.Note, Margin = new Thickness(12), Padding = new Thickness(8), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 90 };
+        var save = new Button { Content = "حفظ التعليق", Padding = new Thickness(10), Margin = new Thickness(12) };
+        var panel = new StackPanel(); panel.Children.Add(input); panel.Children.Add(save);
+        var dialog = new Window { Title = "تعليق على " + item.Name, Width = 340, Height = 220, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel };
+        save.Click += (_, _) => { item.Note = input.Text.Trim(); dialog.DialogResult = true; };
+        if (dialog.ShowDialog() == true) UpdateCart();
+    }
+
     private void ClearOrder_Click(object sender, RoutedEventArgs e)
     {
         _cart.Clear();
         SaveSelectedTableCart();
         UpdateCart();
+    }
+
+    private void DeliveryFee_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if(decimal.TryParse(DeliveryFeeBox?.Text,NumberStyles.Number,CultureInfo.CurrentCulture,out var fee)&&fee>=0) _deliveryFee=fee;
+        if(TotalText is not null) UpdateCart();
     }
 
     private void Payment_Click(object sender, RoutedEventArgs e)
@@ -301,29 +370,43 @@ public partial class SalesPage : Page
         }
     }
 
-    private void Checkout_Click(object sender, RoutedEventArgs e)
+    private async void Checkout_Click(object sender, RoutedEventArgs e)
     {
-        if (_cart.Count == 0)
-        {
-            MessageBox.Show("أضف صنفًا واحدًا على الأقل قبل إتمام البيع.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        // Safety: this screen still uses sample products and has no persisted checkout endpoint.
-        // Never report a successful sale or clear the user's cart.
-        MessageBox.Show(
-            "إتمام البيع غير متاح حاليًا لأن شاشة الكاشير لم تُربط بعد بحفظ الفواتير في قاعدة البيانات.\n\nلم يتم تسجيل أي عملية بيع، وطلبك ما زال محفوظًا في السلة.",
-            "الحفظ غير متاح",
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning);
+        if (_cart.Count == 0) { MessageBox.Show("أضف صنفًا واحدًا على الأقل قبل إتمام البيع."); return; }
+        var orderType = _orderMode == "الصالة" ? "dine_in" : _orderMode == "الدليفري" ? "delivery" : "takeaway";
+        var customerName = DeliveryCustomerBox?.Text?.Trim();
+        var phone = DeliveryPhoneBox?.Text?.Trim();
+        var address = DeliveryAddressBox?.Text?.Trim();
+        if (_orderMode == "الدليفري" && (string.IsNullOrWhiteSpace(customerName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(address))) { MessageBox.Show("الدليفري يتطلب اسم العميل ورقم الهاتف والعنوان."); return; }
+        var orderNotes = string.Join(" | ", new[]{customerName,phone,address}.Where(s=>!string.IsNullOrWhiteSpace(s))) + string.Join(" ", _cart.Where(i=>!string.IsNullOrWhiteSpace(i.Note)).Select(i=>$"[{i.Name}: {i.Note}]"));
+        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, 0, _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList());
+        try { var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders",payload); if(!response.IsSuccessStatusCode){MessageBox.Show("فشل حفظ الطلب في قاعدة البيانات. لم يتم تسجيله.","خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;} }
+        catch(Exception ex){MessageBox.Show("فشل حفظ الطلب: "+ex.Message,"خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;}
+        var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
+        await LoadDatabaseOrdersAsync(); var result=MessageBox.Show("تم حفظ الطلب في قاعدة البيانات. هل تريد طباعة الإيصال؟","تم تسجيل الطلب",MessageBoxButton.YesNo,MessageBoxImage.Question);if(result==MessageBoxResult.Yes)PrintReceipt(row);
+        _cart.Clear();if(_selectedHallTable is not null)_tableCarts.Remove(_selectedHallTable.Id);_discountAmount=0;_deliveryFee=0;if(DeliveryFeeBox is not null)DeliveryFeeBox.Text="0";UpdateCart();await RefreshTablesCountAsync();BackToHall_Click(sender,e);
     }
 
-
-    private void RefreshOrders_Click(object sender, RoutedEventArgs e) => RefreshOrdersView();
+    private void RefreshOrders_Click(object sender, RoutedEventArgs e) => _ = LoadDatabaseOrdersAsync();
     private void OrdersSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshOrdersView();
     private void OrdersFilter_Changed(object sender, SelectionChangedEventArgs e) => RefreshOrdersView();
     private void OrdersDate_Changed(object sender, SelectionChangedEventArgs e) => RefreshOrdersView();
 
+    private async Task LoadDatabaseOrdersAsync()
+    {
+        try {
+            var saved=await ApiSession.GetFromJsonAsync<List<DbOrderDto>>("api/pos/orders");
+            _orders.Clear();
+            if(saved is not null) foreach(var o in saved) {
+                var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
+                var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=0,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
+            }
+            _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
+            RefreshOrdersView();
+            if(_orderMode=="الصالة"&&!_hallOrderEntry)RenderHallTables();
+        } catch(Exception ex) { MessageBox.Show("تعذر تحميل الطلبات من قاعدة البيانات: "+ex.Message); }
+    }
     private void RefreshOrdersView()
     {
         if (OrdersGrid is null || OrdersSearchBox is null) return;
@@ -342,18 +425,57 @@ public partial class SalesPage : Page
              order.CreatedAtLocal.Date >= OrdersFromDate.SelectedDate.Value.Date)).ToList();
     }
 
-    private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();
-
-    private void LoadSalesSummary()
+    private void OrdersGrid_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        SalesTotalValue.Text = "0.00 ج.م";
-        SalesOrdersValue.Text = "0";
-        DeliveryFeesValue.Text = "0.00 ج.م";
-        CancelledOrdersValue.Text = "0";
-        SalesBreakdownText.Text = "ملخص المبيعات سيظهر بعد ربط سجل الطلبات المحفوظة بقاعدة البيانات.";
+        if (OrdersGrid.SelectedItem is OrderListRow row) ShowOrderDetails(row);
     }
 
-    private decimal GetTotal() => _cart.Sum(x => x.Price * x.Quantity);
+    private void ShowOrderDetails(OrderListRow row)
+    {
+        var panel = new StackPanel { Margin=new Thickness(16) };
+        panel.Children.Add(new TextBlock { Text=$"تفاصيل الطلب {row.Number}", FontSize=20, FontWeight=FontWeights.Bold, Margin=new Thickness(0,0,0,10) });
+        panel.Children.Add(new TextBlock { Text=$"النوع: {row.Type} | {row.Customer}\nالتاريخ: {row.CreatedAt}\nالحالة: {row.Status}\nالدفع: {row.Payment}\nالخصم: {row.Discount:N2} ج.م\nرسوم التوصيل: {row.DeliveryFee:N2} ج.م", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,0,0,12) });
+        var grid=new DataGrid { AutoGenerateColumns=false, IsReadOnly=true, Height=180, ItemsSource=row.Items.Select(i=>new {i.Name,i.Quantity,Price=i.Price.ToString("N2"),Total=(i.Price*i.Quantity).ToString("N2")}).ToList() };
+        grid.Columns.Add(new DataGridTextColumn{Header="الصنف",Binding=new System.Windows.Data.Binding("Name"),Width=2});
+        grid.Columns.Add(new DataGridTextColumn{Header="الكمية",Binding=new System.Windows.Data.Binding("Quantity"),Width=1});
+        grid.Columns.Add(new DataGridTextColumn{Header="السعر",Binding=new System.Windows.Data.Binding("Price"),Width=1});
+        grid.Columns.Add(new DataGridTextColumn{Header="الإجمالي",Binding=new System.Windows.Data.Binding("Total"),Width=1});
+        panel.Children.Add(grid);
+        panel.Children.Add(new TextBlock{Text=$"الإجمالي: {row.Total}",FontSize=18,FontWeight=FontWeights.Bold,Margin=new Thickness(0,12,0,8)});
+        var print=new Button{Content="طباعة الإيصال",Padding=new Thickness(12),Background=new SolidColorBrush(Color.FromRgb(36,87,197)),Foreground=Brushes.White};
+        print.Click+=(_,_)=>PrintReceipt(row); panel.Children.Add(print);
+        new Window{Title="تفاصيل الطلب",Width=650,Height=520,Owner=Window.GetWindow(this),WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=panel}.ShowDialog();
+    }
+
+    private void PrintReceipt(OrderListRow row)
+    {
+        var dlg=new PrintDialog();
+        if(dlg.ShowDialog()!=true)return;
+        var receipt=new StackPanel{Width=260,FlowDirection=FlowDirection.RightToLeft};
+        receipt.Children.Add(new TextBlock{Text="EG SOFT",FontSize=22,FontWeight=FontWeights.Bold,HorizontalAlignment=HorizontalAlignment.Center});
+        receipt.Children.Add(new TextBlock{Text=$"{row.Number} | {row.CreatedAt}\n{row.Type} - {row.Customer}\n--------------------------------",TextWrapping=TextWrapping.Wrap});
+        foreach(var i in row.Items) receipt.Children.Add(new TextBlock{Text=$"{i.Name}\n{i.Quantity} × {i.Price:N2} = {(i.Quantity*i.Price):N2} ج.م"});
+        receipt.Children.Add(new TextBlock{Text=$"\nالخصم: {row.Discount:N2}\nرسوم التوصيل: {row.DeliveryFee:N2}\nالإجمالي: {row.Total}\nالدفع: {row.Payment}",FontWeight=FontWeights.Bold});
+        dlg.PrintVisual(receipt,"EG SOFT receipt");
+    }
+
+    private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();
+
+    private async Task LoadSalesSummaryAsync()
+    {
+        try {
+            var from=SalesFromDate.SelectedDate?.ToString("yyyy-MM-dd")??DateTime.Today.ToString("yyyy-MM-dd");
+            var to=SalesToDate.SelectedDate?.ToString("yyyy-MM-dd")??DateTime.Today.ToString("yyyy-MM-dd");
+            var summary=await ApiSession.GetFromJsonAsync<SalesSummaryDto>($"api/pos/sales-summary?from={from}&to={to}");
+            if(summary is null)return;
+            SalesTotalValue.Text=summary.Total.ToString("N2")+" ج.م";SalesOrdersValue.Text=summary.Orders.ToString();DeliveryFeesValue.Text=summary.DeliveryFees.ToString("N2")+" ج.م";CancelledOrdersValue.Text=summary.Cancelled.ToString();
+            SalesBreakdownText.Text="التقرير مرتبط بالطلبات المكتملة/المقدمة المسجلة في قاعدة البيانات.";
+        } catch(Exception ex) { SalesBreakdownText.Text="تعذر تحميل تقرير المبيعات: "+ex.Message; }
+    }
+    private void LoadSalesSummary() => _ = LoadSalesSummaryAsync();
+
+    private decimal GetSubtotal() => _cart.Sum(x => x.Price * x.Quantity);
+    private decimal GetTotal() => Math.Max(0, GetSubtotal() - _discountAmount + (_orderMode == "الدليفري" ? _deliveryFee : 0));
 
     private void UpdateCart()
     {
@@ -370,17 +492,22 @@ public partial class SalesPage : Page
             var details = new StackPanel();
             details.Children.Add(new TextBlock { Text = item.Name, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)) });
             details.Children.Add(new TextBlock { Text = $"{item.Price:N2} × {item.Quantity} = {item.Price * item.Quantity:N2} ج.م", FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(135, 146, 165)), Margin = new Thickness(0, 3, 0, 0) });
+            if (!string.IsNullOrWhiteSpace(item.Note)) details.Children.Add(new TextBlock { Text = "ملاحظة: " + item.Note, Foreground = Brushes.DarkOrange, FontSize = 11 });
+            details.MouseLeftButtonDown += (_, ev) => { if (ev.ClickCount == 2) EditItemNote(item); };
+            details.ToolTip = "اضغط مرتين لإضافة تعليق";
             Grid.SetColumn(details, 0);
             row.Children.Add(details);
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var qtyBox = new TextBox { Text = item.Quantity.ToString(), Width = 42, Height = 30, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(2), Tag = item };
+            qtyBox.LostFocus += (_, _) => { if (int.TryParse(qtyBox.Text, out var q) && q > 0) item.Quantity = q; else qtyBox.Text = item.Quantity.ToString(); UpdateCart(); };
             var minus = new Button { Content = "−", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
             minus.Click += (_, _) => { if (item.Quantity > 1) item.Quantity--; else _cart.Remove(item); UpdateCart(); };
             var plus = new Button { Content = "+", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
             plus.Click += (_, _) => { item.Quantity++; UpdateCart(); };
             var remove = new Button { Content = "×", Tag = item, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(2), Foreground = Brushes.Firebrick };
             remove.Click += (_, _) => { _cart.Remove(item); UpdateCart(); };
-            actions.Children.Add(minus); actions.Children.Add(plus); actions.Children.Add(remove);
+            actions.Children.Add(minus); actions.Children.Add(qtyBox); actions.Children.Add(plus); actions.Children.Add(remove);
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
             CartPanel.Children.Add(row);
@@ -388,7 +515,10 @@ public partial class SalesPage : Page
         }
         ItemsCountText.Text = _cart.Sum(x => x.Quantity).ToString();
         TotalText.Text = $"{GetTotal():N2} ج.م";
+        
+        DeliveryFeeText.Text = $"رسوم التوصيل: {(_orderMode=="الدليفري"?_deliveryFee:0):N2} ج.م";
         SaveSelectedTableCart();
+        if (_orderMode == "الصالة" && _selectedHallTable is not null && _cart.Count > 0) QueueTableOrderSave();
         if (_orderMode == "الصالة" && !_hallOrderEntry && HallPreviewPanel is not null) RenderHallPreview();
     }
 
@@ -406,7 +536,7 @@ public partial class SalesPage : Page
         HallTablesGrid.Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(Math.Max(1, _diningTables.Count) * 1.25)), 3, 8);
         foreach (var table in _diningTables)
         {
-            bool localOrder = _tableCarts.TryGetValue(table.Id, out var items) && items.Count > 0;
+            bool localOrder = (_tableCarts.TryGetValue(table.Id, out var items) && items.Count > 0) || GetSavedHallOrderCart(table).Count > 0;
             var status = localOrder ? "مشغولة (طلب محلي)" : table.Status switch
             {
                 "available" => "متاحة",
@@ -431,6 +561,12 @@ public partial class SalesPage : Page
         else RenderHallPreview();
     }
 
+    private List<CartItem> GetSavedHallOrderCart(TableSummaryDto table)
+    {
+        var order=_orders.FirstOrDefault(o=>o.Type=="صالة"&&o.Customer==$"طاولة {table.TableNumber}"&&(o.Status=="open"||o.Status=="held"||o.Status=="sent"||o.Status=="preparing"||o.Status=="ready"));
+        if(order is null)return [];
+        return order.Items.Select(i=>{var product=_products.FirstOrDefault(p=>p.Name==i.Name);return new CartItem(product?.Id??Guid.Empty,i.Name,i.Price){Quantity=i.Quantity};}).ToList();
+    }
     private void HallTable_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: TableSummaryDto table }) return;
@@ -439,6 +575,7 @@ public partial class SalesPage : Page
         _cart.Clear();
         if (_tableCarts.TryGetValue(table.Id, out var saved))
             _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
+        else _cart.AddRange(GetSavedHallOrderCart(table));
         RenderHallTables();
     }
 
@@ -461,11 +598,10 @@ public partial class SalesPage : Page
     {
         _hallOrderEntry = true;
         _orderMode = "الصالة";
+        _cart.Clear();
         if (_tableCarts.TryGetValue(_selectedHallTable!.Id, out var saved))
-        {
-            _cart.Clear();
             _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
-        }
+        else _cart.AddRange(GetSavedHallOrderCart(_selectedHallTable));
         UpdateCart();
         UpdateOrderMode();
     }
@@ -477,7 +613,7 @@ public partial class SalesPage : Page
         HallOrderTitle.Text = _selectedHallTable is null ? "طلب الطاولة" : $"طلب الطاولة رقم {_selectedHallTable.TableNumber}";
         HallOrderHint.Text = _selectedHallTable is null ? "اختار طاولة لعرض الطلب" : $"المنطقة: {_selectedHallTable.AreaName} — السعة: {_selectedHallTable.Capacity}";
         HallPreviewPanel.Children.Clear();
-        List<CartItem> items = _selectedHallTable is not null && _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : new List<CartItem>();
+        List<CartItem> items = _selectedHallTable is null ? new List<CartItem>() : _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : GetSavedHallOrderCart(_selectedHallTable);
         if (items.Count == 0)
         {
             HallPreviewPanel.Children.Add(new TextBlock { Text = "لا يوجد طلب محلي على هذه الطاولة. ضغطتان على الطاولة لبدء الطلب.", Foreground = new SolidColorBrush(Color.FromRgb(135,146,165)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12,25,12,25), TextWrapping = TextWrapping.Wrap });
@@ -510,7 +646,14 @@ public partial class SalesPage : Page
         if (_selectedHallTable is null) { MessageBox.Show("اختار طاولة أولًا.", "الصالة", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         if (sender is Button button && button.Tag?.ToString() == "cash")
         {
-            if (_cart.Count == 0) MessageBox.Show("الطاولة لا تحتوي طلبًا محليًا.", "سداد", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (_cart.Count == 0)
+            {
+                if (_tableCarts.TryGetValue(_selectedHallTable.Id, out var local))
+                    _cart.AddRange(local.Select(x=>new CartItem(x.ProductId,x.Name,x.Price){Quantity=x.Quantity}));
+                else _cart.AddRange(GetSavedHallOrderCart(_selectedHallTable));
+                UpdateCart();
+            }
+            if (_cart.Count == 0) MessageBox.Show("الطاولة لا تحتوي طلبًا محفوظًا أو محليًا.", "سداد", MessageBoxButton.OK, MessageBoxImage.Information);
             else Checkout_Click(sender, e);
             return;
         }

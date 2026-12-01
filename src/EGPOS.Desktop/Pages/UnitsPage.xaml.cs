@@ -1,0 +1,8 @@
+using System.Net.Http.Json;using System.Windows.Controls;
+namespace EGPOS.Desktop.Pages;
+public partial class UnitsPage:Page{
+ public sealed class UnitRow{public Guid Id{get;set;}public string Name{get;set;}="";public string Abbreviation{get;set;}="";public string UnitType{get;set;}="";public short DecimalPlaces{get;set;}public string TypeText=>UnitType switch{"weight"=>"وزن","volume"=>"حجم","count"=>"عدد","length"=>"طول",_=>UnitType};}
+ public UnitsPage(){InitializeComponent();Loaded+=async(_,_)=>await LoadAsync();}
+ private async Task LoadAsync(){try{UnitsGrid.ItemsSource=await ApiSession.GetFromJsonAsync<List<UnitRow>>("api/inventory/units");StatusText.Text="تم تحميل الوحدات";}catch{StatusText.Text="تعذر تحميل الوحدات";}}
+ private async void Save_Click(object sender,System.Windows.RoutedEventArgs e){var type=(TypeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();if(string.IsNullOrWhiteSpace(NameBox.Text)||string.IsNullOrWhiteSpace(AbbreviationBox.Text)||type is null||!short.TryParse(DecimalBox.Text,out var dp)||dp<0||dp>6){System.Windows.MessageBox.Show("أدخل بيانات الوحدة بشكل صحيح.");return;}try{var r=await ApiSession.Client.PostAsJsonAsync("api/inventory/units",new{name=NameBox.Text.Trim(),abbreviation=AbbreviationBox.Text.Trim(),unitType=type,decimalPlaces=dp});if(!r.IsSuccessStatusCode){System.Windows.MessageBox.Show(await r.Content.ReadAsStringAsync());return;}NameBox.Clear();AbbreviationBox.Clear();await LoadAsync();System.Windows.MessageBox.Show("تم إضافة الوحدة.");}catch(Exception ex){System.Windows.MessageBox.Show(ex.Message);}}
+}

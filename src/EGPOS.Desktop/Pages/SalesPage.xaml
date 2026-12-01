@@ -12,7 +12,7 @@
   </Style>
   <Style x:Key="ProductButton" TargetType="Button">
    <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#E5EAF2"/><Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="Padding" Value="14"/><Setter Property="Margin" Value="5"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border></ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -51,7 +51,7 @@
       <TextBox x:Name="SearchBox" Grid.Column="1" Height="38" Padding="10" FontSize="12" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged" ToolTip="بحث باسم المنتج"/>
      </Grid>
      <WrapPanel x:Name="CategoryPanel" Grid.Row="1" Margin="0,14,0,10"/>
-     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="ProductsPanel" Columns="3"/></ScrollViewer>
+     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="ProductsPanel" Columns="4"/></ScrollViewer>
     </Grid>
    </Border>
    <Border Grid.Column="2" Background="White" CornerRadius="13" Padding="16" Margin="8,0,0,0" BorderBrush="#E5E9F0" BorderThickness="1">
@@ -61,7 +61,21 @@
      <StackPanel Grid.Row="2">
       <Separator Margin="0,6,0,12"/>
       <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="عدد الأصناف" Foreground="#758197"/><TextBlock x:Name="ItemsCountText" Grid.Column="1" Text="0" FontWeight="SemiBold"/></Grid>
+            
+      
+      <TextBlock x:Name="DeliveryFeeText" Text="رسوم التوصيل: 0.00 ج.م" Foreground="#758197" Margin="0,0,0,6"/>
       <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="الإجمالي" FontSize="17" FontWeight="Bold"/><TextBlock x:Name="TotalText" Grid.Column="1" Text="0.00 ج.م" FontSize="20" FontWeight="Bold" Foreground="#2457C5"/></Grid>
+      <StackPanel x:Name="DeliveryDetailsPanel" Visibility="Collapsed" Margin="0,0,0,8">
+       <TextBlock Text="بيانات العميل" FontSize="15" FontWeight="Bold" Foreground="#17243B" Margin="0,0,0,8"/>
+       <TextBlock Text="اسم العميل (اختياري)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,0,0,3"/>
+       <TextBox x:Name="DeliveryCustomerBox" Height="38" Padding="8" ToolTip="اكتب اسم العميل هنا" />
+       <TextBlock Text="رقم الهاتف" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryPhoneBox" Height="38" Padding="8" ToolTip="اكتب رقم هاتف العميل هنا"/>
+       <TextBlock Text="العنوان (للدليفري)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryAddressBox" Height="62" Padding="8" ToolTip="اكتب عنوان التوصيل هنا" TextWrapping="Wrap" AcceptsReturn="True"/>
+       <TextBlock Text="رسوم التوصيل (ج.م)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryFeeBox" Height="38" Padding="8" Text="0" ToolTip="رسوم التوصيل بالجنيه المصري" TextChanged="DeliveryFee_TextChanged"/>
+      </StackPanel>
       <TextBlock Text="طريقة الدفع" FontSize="11" Foreground="#758197" Margin="0,8,0,6"/>
       <UniformGrid Columns="3"><Button x:Name="CashButton" Content="نقدي" Tag="نقدي" Click="Payment_Click" Padding="9" Margin="2" Background="#EAF0FF" Foreground="#2457C5" BorderThickness="0"/><Button Content="فيزا" Tag="فيزا" Click="Payment_Click" Padding="9" Margin="2"/><Button Content="محفظة" Tag="محفظة" Click="Payment_Click" Padding="9" Margin="2"/></UniformGrid>
       <Button Content="إتمام البيع" Click="Checkout_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Padding="13" Margin="0,12,0,0"/>
@@ -121,7 +135,7 @@
       <ComboBox x:Name="OrdersStatusFilter" Grid.Column="2" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الحالات"/><ComboBoxItem Content="مفتوح"/><ComboBoxItem Content="معلق"/><ComboBoxItem Content="مرسل للمطبخ"/><ComboBoxItem Content="قيد التحضير"/><ComboBoxItem Content="جاهز"/><ComboBoxItem Content="تم التقديم"/><ComboBoxItem Content="مكتمل"/><ComboBoxItem Content="ملغي"/></ComboBox>
       <DatePicker x:Name="OrdersFromDate" Grid.Column="3" Margin="6,0" Height="40" SelectedDateChanged="OrdersDate_Changed"/>
      </Grid>
-     <DataGrid x:Name="OrdersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">
+     <DataGrid x:Name="OrdersGrid" Grid.Row="2" MouseDoubleClick="OrdersGrid_DoubleClick" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">
       <DataGrid.Columns><DataGridTextColumn Header="رقم الطلب" Binding="{Binding Number}" Width="*"/><DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="*"/><DataGridTextColumn Header="العميل / الطاولة" Binding="{Binding Customer}" Width="2*"/><DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width="*"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="*"/><DataGridTextColumn Header="التاريخ" Binding="{Binding CreatedAt}" Width="2*"/></DataGrid.Columns>
      </DataGrid>
     </Grid>
