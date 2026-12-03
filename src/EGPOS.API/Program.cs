@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Net.Http.Json;
+using System.Threading.RateLimiting;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,9 +20,25 @@ var connectionString = BuildNpgsqlConnectionString(configuredConnectionString);
 var parsedSettings = new NpgsqlConnectionStringBuilder(connectionString);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddHttpClient("SupabaseAuth", client => client.BaseAddress = new Uri(supabaseUrl + "/"));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+app.UseRouting();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -53,65 +71,131 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// Read-only menu endpoint. The access token is verified by Supabase Auth and the
-// user's active app_users record and menu.manage permission are checked server-side.
+app.MapPost("/api/auth/login", async (
+    LoginRequest input,
+    IHttpClientFactory clients,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(input.Email) ||
+        string.IsNullOrWhiteSpace(input.Password) ||
+        input.Email.Length > 320 ||
+        input.Password.Length > 1024)
+        return Results.BadRequest(new { message = "أدخل البريد الإلكتروني وكلمة المرور بشكل صحيح." });
+
+    using var authRequest = new HttpRequestMessage(HttpMethod.Post, "auth/v1/token?grant_type=password");
+    authRequest.Headers.Add("apikey", supabaseAnonKey);
+    authRequest.Content = JsonContent.Create(new
+    {
+        email = input.Email.Trim(),
+        password = input.Password
+    });
+
+    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
+    if (!authResponse.IsSuccessStatusCode)
+        return Results.Unauthorized();
+
+    using var authJson = await JsonDocument.ParseAsync(
+        await authResponse.Content.ReadAsStreamAsync(ct),
+        cancellationToken: ct);
+    var root = authJson.RootElement;
+    if (!root.TryGetProperty("access_token", out var accessTokenElement) ||
+        !root.TryGetProperty("refresh_token", out var refreshTokenElement) ||
+        string.IsNullOrWhiteSpace(accessTokenElement.GetString()) ||
+        string.IsNullOrWhiteSpace(refreshTokenElement.GetString()))
+        return Results.Unauthorized();
+
+    var expiresIn = root.TryGetProperty("expires_in", out var expiresElement) &&
+                    expiresElement.TryGetInt32(out var seconds) ? seconds : 3600;
+    return Results.Ok(new
+    {
+        accessToken = accessTokenElement.GetString(),
+        refreshToken = refreshTokenElement.GetString(),
+        expiresIn,
+        tokenType = "Bearer"
+    });
+}).RequireRateLimiting("auth-login");
+
+app.MapPost("/api/auth/refresh", async (
+    RefreshRequest input,
+    IHttpClientFactory clients,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(input.RefreshToken) || input.RefreshToken.Length > 4096)
+        return Results.BadRequest(new { message = "رمز الجلسة غير صالح." });
+
+    using var authRequest = new HttpRequestMessage(HttpMethod.Post, "auth/v1/token?grant_type=refresh_token");
+    authRequest.Headers.Add("apikey", supabaseAnonKey);
+    authRequest.Content = JsonContent.Create(new { refresh_token = input.RefreshToken });
+
+    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
+    if (!authResponse.IsSuccessStatusCode)
+        return Results.Unauthorized();
+
+    using var authJson = await JsonDocument.ParseAsync(
+        await authResponse.Content.ReadAsStreamAsync(ct),
+        cancellationToken: ct);
+    var root = authJson.RootElement;
+    if (!root.TryGetProperty("access_token", out var accessTokenElement) ||
+        !root.TryGetProperty("refresh_token", out var refreshTokenElement) ||
+        string.IsNullOrWhiteSpace(accessTokenElement.GetString()) ||
+        string.IsNullOrWhiteSpace(refreshTokenElement.GetString()))
+        return Results.Unauthorized();
+
+    var expiresIn = root.TryGetProperty("expires_in", out var expiresElement) &&
+                    expiresElement.TryGetInt32(out var seconds) ? seconds : 3600;
+    return Results.Ok(new
+    {
+        accessToken = accessTokenElement.GetString(),
+        refreshToken = refreshTokenElement.GetString(),
+        expiresIn,
+        tokenType = "Bearer"
+    });
+}).RequireRateLimiting("auth-login");
+
+app.MapPost("/api/auth/logout", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    CancellationToken ct) =>
+{
+    if (!HasBearerToken(request) ||
+        !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var authorization))
+        return Results.Unauthorized();
+
+    using var authRequest = new HttpRequestMessage(HttpMethod.Post, "auth/v1/logout");
+    authRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authorization.Parameter);
+    authRequest.Headers.Add("apikey", supabaseAnonKey);
+
+    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
+    return authResponse.IsSuccessStatusCode ? Results.NoContent() : Results.Unauthorized();
+});
+
+// All protected read endpoints resolve the Supabase Auth user and an explicit
+// organization + branch membership before querying tenant data.
 app.MapGet("/api/menu/products", async (
     HttpRequest request,
     IHttpClientFactory clients,
     NpgsqlDataSource dataSource,
     CancellationToken ct) =>
 {
-    if (!AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var authorization) ||
-        !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase) ||
-        string.IsNullOrWhiteSpace(authorization.Parameter))
-        return Results.Unauthorized();
-
-    using var authRequest = new HttpRequestMessage(HttpMethod.Get, "auth/v1/user");
-    authRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authorization.Parameter);
-    authRequest.Headers.Add("apikey", supabaseAnonKey);
-
-    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
-    if (!authResponse.IsSuccessStatusCode)
-        return Results.Unauthorized();
-
-    using var authJson = await JsonDocument.ParseAsync(await authResponse.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-    if (!authJson.RootElement.TryGetProperty("id", out var idElement) ||
-        !Guid.TryParse(idElement.GetString(), out var authUserId))
-        return Results.Unauthorized();
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null)
+        return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
 
     await using var connection = await dataSource.OpenConnectionAsync(ct);
-    await using var permissionCommand = new NpgsqlCommand("""
-        SELECT u.organization_id
-        FROM public.app_users u
-        WHERE u.id = @user_id
-          AND u.is_active = TRUE
-          AND EXISTS (
-              SELECT 1
-              FROM public.user_roles ur
-              JOIN public.roles r ON r.id = ur.role_id
-              JOIN public.role_permissions rp ON rp.role_id = r.id
-              JOIN public.permissions p ON p.id = rp.permission_id
-              WHERE ur.user_id = u.id AND p.code = 'menu.manage'
-          )
-        LIMIT 1
-        """, connection);
-    permissionCommand.Parameters.AddWithValue("user_id", authUserId);
-    var organizationValue = await permissionCommand.ExecuteScalarAsync(ct);
-    if (organizationValue is not Guid organizationId)
-        return Results.Forbid();
-
-    await using var productsCommand = new NpgsqlCommand("""
+    await using var command = new NpgsqlCommand("""
         SELECT p.id, p.name, p.sku, p.sale_price, p.tax_rate, p.is_available,
                p.menu_category_id, c.name AS category_name, p.prep_station_id
         FROM public.products p
-        LEFT JOIN public.menu_categories c ON c.id = p.menu_category_id
+        LEFT JOIN public.menu_categories c
+          ON c.id = p.menu_category_id AND c.organization_id = p.organization_id
         WHERE p.organization_id = @organization_id
+          AND p.is_available = TRUE
         ORDER BY c.sort_order NULLS LAST, p.name
         """, connection);
-    productsCommand.Parameters.AddWithValue("organization_id", organizationId);
+    command.Parameters.AddWithValue("organization_id", context.OrganizationId);
 
     var products = new List<object>();
-    await using var reader = await productsCommand.ExecuteReaderAsync(ct);
+    await using var reader = await command.ExecuteReaderAsync(ct);
     while (await reader.ReadAsync(ct))
     {
         products.Add(new
@@ -131,46 +215,293 @@ app.MapGet("/api/menu/products", async (
     return Results.Ok(products);
 });
 
+app.MapGet("/api/menu/categories", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    NpgsqlDataSource dataSource,
+    CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null)
+        return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT id, parent_id, name, sort_order
+        FROM public.menu_categories
+        WHERE organization_id = @organization_id AND is_active = TRUE
+        ORDER BY sort_order, name
+        """, connection);
+    command.Parameters.AddWithValue("organization_id", context.OrganizationId);
+
+    var categories = new List<object>();
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    while (await reader.ReadAsync(ct))
+    {
+        categories.Add(new
+        {
+            id = reader.GetGuid(0),
+            parentId = reader.IsDBNull(1) ? (Guid?)null : reader.GetGuid(1),
+            name = reader.GetString(2),
+            sortOrder = reader.GetInt32(3)
+        });
+    }
+
+    return Results.Ok(categories);
+});
+
+app.MapGet("/api/dining/tables", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    NpgsqlDataSource dataSource,
+    CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null)
+        return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT t.id, t.table_number, t.capacity, t.status, a.id AS area_id, a.name AS area_name
+        FROM public.dining_tables t
+        JOIN public.dining_areas a ON a.id = t.area_id
+        WHERE a.organization_id = @organization_id
+          AND a.branch_id = @branch_id
+          AND a.is_active = TRUE
+          AND t.is_active = TRUE
+        ORDER BY a.sort_order, t.table_number
+        """, connection);
+    command.Parameters.AddWithValue("organization_id", context.OrganizationId);
+    command.Parameters.AddWithValue("branch_id", context.BranchId);
+
+    var tables = new List<object>();
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    while (await reader.ReadAsync(ct))
+    {
+        tables.Add(new
+        {
+            id = reader.GetGuid(0),
+            tableNumber = reader.GetString(1),
+            capacity = reader.GetInt16(2),
+            status = reader.GetString(3),
+            areaId = reader.GetGuid(4),
+            areaName = reader.GetString(5)
+        });
+    }
+
+    return Results.Ok(tables);
+});
+
+app.MapGet("/api/dashboard/summary", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    NpgsqlDataSource dataSource,
+    CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "dashboard.view", ct);
+    if (context is null)
+        return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT
+            COALESCE(SUM(i.total_amount) FILTER (WHERE i.status <> 'cancelled'), 0) AS sales_today,
+            COUNT(*) FILTER (WHERE i.status <> 'cancelled') AS invoice_count,
+            COALESCE(AVG(i.total_amount) FILTER (WHERE i.status <> 'cancelled'), 0) AS average_invoice,
+            (SELECT COUNT(*)::int
+             FROM public.products p
+             WHERE p.organization_id = @organization_id AND p.is_available = TRUE) AS active_products
+        FROM public.sales_invoices i
+        WHERE i.organization_id = @organization_id
+          AND i.branch_id = @branch_id
+          AND i.issued_at >= ((now() AT TIME ZONE 'Africa/Cairo')::date::timestamp AT TIME ZONE 'Africa/Cairo')
+          AND i.issued_at < (((now() AT TIME ZONE 'Africa/Cairo')::date + 1)::timestamp AT TIME ZONE 'Africa/Cairo')
+        """, connection);
+    command.Parameters.AddWithValue("organization_id", context.OrganizationId);
+    command.Parameters.AddWithValue("branch_id", context.BranchId);
+
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    await reader.ReadAsync(ct);
+    return Results.Ok(new
+    {
+        salesToday = reader.GetDecimal(0),
+        invoiceCount = reader.GetInt64(1),
+        averageInvoice = reader.GetDecimal(2),
+        activeProducts = reader.GetInt32(3)
+    });
+});
+
+app.MapGet("/api/kitchen/tickets", async (
+    HttpRequest request,
+    IHttpClientFactory clients,
+    NpgsqlDataSource dataSource,
+    CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "orders.view", ct);
+    if (context is null)
+        return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT kt.id, kt.ticket_number, o.order_number, s.name,
+               kt.status, kt.sent_at, kt.notes,
+               COALESCE((
+                   SELECT string_agg(
+                       oi.product_name_snapshot || ' × ' || oi.quantity::text,
+                       '، ' ORDER BY oi.created_at)
+                   FROM public.order_items oi
+                   WHERE oi.order_id = kt.order_id
+                     AND oi.prep_station_id = kt.prep_station_id
+               ), '') AS item_summary
+        FROM public.kitchen_tickets kt
+        JOIN public.orders o ON o.id = kt.order_id
+        JOIN public.prep_stations s
+          ON s.id = kt.prep_station_id
+         AND s.organization_id = o.organization_id
+         AND (s.branch_id IS NULL OR s.branch_id = o.branch_id)
+        WHERE o.organization_id = @organization_id
+          AND o.branch_id = @branch_id
+          AND kt.status NOT IN ('completed', 'cancelled')
+        ORDER BY kt.sent_at
+        LIMIT 200
+        """, connection);
+    command.Parameters.AddWithValue("organization_id", context.OrganizationId);
+    command.Parameters.AddWithValue("branch_id", context.BranchId);
+
+    var tickets = new List<object>();
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    while (await reader.ReadAsync(ct))
+    {
+        tickets.Add(new
+        {
+            id = reader.GetGuid(0),
+            ticketNumber = reader.GetInt64(1),
+            orderNumber = reader.GetInt64(2),
+            stationName = reader.GetString(3),
+            status = reader.GetString(4),
+            sentAt = reader.GetFieldValue<DateTimeOffset>(5),
+            notes = reader.IsDBNull(6) ? null : reader.GetString(6),
+            itemSummary = reader.GetString(7)
+        });
+    }
+
+    return Results.Ok(tickets);
+});
+
 app.UseHttpsRedirection();
 app.MapGet("/", () => Results.Ok(new { application = "EG SOFT", service = "API", status = "running" }));
 
-app.MapGet("/api/health/database", async (NpgsqlDataSource dataSource, ILogger<Program> logger, CancellationToken ct) =>
+app.MapGet("/api/health/database", async (
+    NpgsqlDataSource dataSource,
+    ILogger<Program> logger,
+    CancellationToken ct) =>
 {
     try
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = new NpgsqlCommand("""
-            SELECT
-                (SELECT COUNT(*)::int FROM information_schema.tables
-                 WHERE table_schema = 'public' AND table_type = 'BASE TABLE') AS table_count,
-                (SELECT COUNT(*)::int FROM public.products WHERE is_available = TRUE) AS active_products,
-                (SELECT COUNT(*)::int FROM public.menu_categories WHERE is_active = TRUE) AS active_categories,
-                (SELECT COUNT(*)::int FROM public.dining_tables WHERE is_active = TRUE) AS active_tables
-            """, connection);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        await reader.ReadAsync(ct);
-        return Results.Ok(new
-        {
-            status = "connected",
-            database = "Supabase PostgreSQL",
-            schema = "public",
-            tables = reader.GetInt32(0),
-            activeProducts = reader.GetInt32(1),
-            activeCategories = reader.GetInt32(2),
-            activeTables = reader.GetInt32(3)
-        });
+        await using var command = new NpgsqlCommand("SELECT 1", connection);
+        await command.ExecuteScalarAsync(ct);
+        return Results.Ok(new { status = "connected" });
     }
     catch (Exception ex)
     {
         logger.LogError(ex, "Supabase database health check failed.");
-        var detail = app.Environment.IsDevelopment()
-            ? $"{ex.GetType().Name}: {ex.Message}"
-            : "The API could not query the configured PostgreSQL database.";
-        return Results.Json(new { title = "Database connection failed", detail, status = StatusCodes.Status503ServiceUnavailable }, statusCode: 503);
+        return Results.Json(
+            new
+            {
+                title = "Database connection failed",
+                detail = app.Environment.IsDevelopment()
+                    ? $"{ex.GetType().Name}: {ex.Message}"
+                    : "The API could not query the configured database.",
+                status = StatusCodes.Status503ServiceUnavailable
+            },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
 
 app.Run();
+
+static bool HasBearerToken(HttpRequest request) =>
+    AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var header) &&
+    string.Equals(header.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase) &&
+    !string.IsNullOrWhiteSpace(header.Parameter);
+
+static async Task<UserContext?> ResolveUserContextAsync(
+    HttpRequest request,
+    IHttpClientFactory clients,
+    NpgsqlDataSource dataSource,
+    string supabaseAnonKey,
+    string permissionCode,
+    CancellationToken ct)
+{
+    if (!HasBearerToken(request) ||
+        !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var authorization))
+        return null;
+
+    using var authRequest = new HttpRequestMessage(HttpMethod.Get, "auth/v1/user");
+    authRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authorization.Parameter);
+    authRequest.Headers.Add("apikey", supabaseAnonKey);
+
+    using var authResponse = await clients.CreateClient("SupabaseAuth").SendAsync(authRequest, ct);
+    if (!authResponse.IsSuccessStatusCode)
+        return null;
+
+    using var authJson = await JsonDocument.ParseAsync(
+        await authResponse.Content.ReadAsStreamAsync(ct),
+        cancellationToken: ct);
+    if (!authJson.RootElement.TryGetProperty("id", out var idElement) ||
+        !Guid.TryParse(idElement.GetString(), out var authUserId))
+        return null;
+
+    Guid? requestedBranchId = null;
+    if (request.Headers.TryGetValue("X-Branch-Id", out var branchHeader))
+    {
+        if (!Guid.TryParse(branchHeader.ToString(), out var parsedBranchId))
+            return null;
+        requestedBranchId = parsedBranchId;
+    }
+
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT DISTINCT u.organization_id, ur.branch_id
+        FROM public.app_users u
+        JOIN public.user_roles ur ON ur.user_id = u.id
+        JOIN public.roles r
+          ON r.id = ur.role_id AND r.organization_id = u.organization_id
+        JOIN public.branches b
+          ON b.id = ur.branch_id
+         AND b.organization_id = u.organization_id
+         AND b.is_active = TRUE
+        JOIN public.role_permissions rp ON rp.role_id = r.id
+        JOIN public.permissions p ON p.id = rp.permission_id
+        WHERE u.id = @user_id
+          AND u.is_active = TRUE
+          AND p.code = @permission_code
+          AND (@branch_id IS NULL OR ur.branch_id = @branch_id)
+        ORDER BY ur.branch_id
+        LIMIT 2
+        """, connection);
+    command.Parameters.AddWithValue("user_id", authUserId);
+    command.Parameters.AddWithValue("permission_code", permissionCode);
+    command.Parameters.AddWithValue("branch_id", (object?)requestedBranchId ?? DBNull.Value);
+
+    Guid? organizationId = null;
+    Guid? branchId = null;
+    var rowCount = 0;
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    while (await reader.ReadAsync(ct))
+    {
+        rowCount++;
+        organizationId = reader.GetGuid(0);
+        branchId = reader.GetGuid(1);
+    }
+
+    // Never pick an arbitrary branch when a user belongs to multiple branches.
+    if (rowCount != 1 || organizationId is null || branchId is null)
+        return null;
+
+    return new UserContext(organizationId.Value, branchId.Value);
+}
 
 static string BuildNpgsqlConnectionString(string value)
 {
@@ -196,3 +527,7 @@ static string BuildNpgsqlConnectionString(string value)
         SslMode = SslMode.Require
     }.ConnectionString;
 }
+
+sealed record UserContext(Guid OrganizationId, Guid BranchId);
+sealed record LoginRequest(string Email, string Password);
+sealed record RefreshRequest(string RefreshToken);

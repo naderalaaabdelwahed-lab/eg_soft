@@ -8,26 +8,38 @@ namespace EGPOS.Desktop;
 
 public partial class MainWindow : Window
 {
-    private static readonly HttpClient ApiClient = new()
-    {
-        BaseAddress = new Uri("http://localhost:5097/"),
-        Timeout = TimeSpan.FromSeconds(6)
-    };
-
     public MainWindow()
     {
         InitializeComponent();
         MainFrame.Navigated += MainFrame_Navigated;
-        MainFrame.Navigate(new Pages.DashboardPage());
+        ShowLogin();
         Loaded += MainWindow_Loaded;
     }
 
     private void MainFrame_Navigated(object sender, NavigationEventArgs e)
     {
-        bool isPosScreen = e.Content is Pages.SalesPage;
-        MainSidebar.Visibility = isPosScreen ? Visibility.Collapsed : Visibility.Visible;
-        SidebarColumn.Width = isPosScreen ? new GridLength(0) : new GridLength(250);
-        MainFrame.Margin = isPosScreen ? new Thickness(0) : new Thickness(22);
+        bool hideSidebar = e.Content is Pages.SalesPage or Pages.LoginPage;
+        MainSidebar.Visibility = hideSidebar ? Visibility.Collapsed : Visibility.Visible;
+        SidebarColumn.Width = hideSidebar ? new GridLength(0) : new GridLength(250);
+        MainFrame.Margin = hideSidebar ? new Thickness(0) : new Thickness(22);
+    }
+
+    private void ShowLogin()
+    {
+        var loginPage = new Pages.LoginPage();
+        loginPage.LoginSucceeded += (_, _) =>
+        {
+            MainFrame.Navigate(new Pages.DashboardPage());
+            _ = RefreshApiConnectionAsync();
+        };
+        MainFrame.Navigate(loginPage);
+    }
+
+    private async void Logout_Click(object sender, RoutedEventArgs e)
+    {
+        await ApiSession.LogoutAsync();
+        ShowLogin();
+        SetConnectionStatus("تم تسجيل الخروج", Color.FromRgb(123, 135, 155));
     }
 
     private void Dashboard_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DashboardPage());
@@ -60,7 +72,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var response = await ApiClient.GetAsync("api/health/database");
+            using var response = await ApiSession.Client.GetAsync("api/health/database");
             if (!response.IsSuccessStatusCode)
             {
                 SetConnectionStatus("مشكلة في قاعدة البيانات", Color.FromRgb(217, 119, 6));

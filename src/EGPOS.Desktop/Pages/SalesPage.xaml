@@ -36,8 +36,8 @@
     <DockPanel LastChildFill="True">
      <Button DockPanel.Dock="Top" Content="إنهاء والعودة للإدارة الشاملة" Click="Management_Click" Background="#2457C5" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,18"/>
      <StackPanel VerticalAlignment="Top">
-      <TextBlock Text="إجمالي حساب الطاولات" FontSize="15" FontWeight="Bold" Foreground="#17243B" TextWrapping="Wrap"/>
-      <TextBlock x:Name="TablesTotalText" Text="0.00 ج.م" FontSize="23" FontWeight="Bold" Foreground="#2457C5" Margin="0,12,0,14"/>
+      <TextBlock Text="عدد الطاولات النشطة" FontSize="15" FontWeight="Bold" Foreground="#17243B" TextWrapping="Wrap"/>
+      <TextBlock x:Name="TablesTotalText" Text="—" FontSize="23" FontWeight="Bold" Foreground="#2457C5" Margin="0,12,0,14"/>
       <Button Content="تحديث" Click="RefreshTablesTotal_Click" Background="#EAF0FF" Foreground="#2457C5" FontWeight="SemiBold" BorderThickness="0" Padding="12,9"/>
       <TextBlock x:Name="TablesRefreshText" Text=" " FontSize="10" Foreground="#8994A7" Margin="0,9,0,0" TextWrapping="Wrap"/>
      </StackPanel>
@@ -46,24 +46,11 @@
    <Border Grid.Column="1" Background="White" CornerRadius="13" Padding="15" Margin="0,0,8,0" BorderBrush="#E5E9F0" BorderThickness="1">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <Grid Grid.Row="0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
-      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="اختار الأصناف لإضافتها للطلب" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/></StackPanel>
+      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="اختار الأصناف لإضافتها للطلب" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/><TextBlock x:Name="MenuStatusText" Text="جارٍ تحميل المنيو..." FontSize="10" Foreground="#8792A5" Margin="0,5,0,0"/></StackPanel>
       <TextBox x:Name="SearchBox" Grid.Column="1" Height="38" Padding="10" FontSize="12" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged" ToolTip="بحث باسم المنتج"/>
      </Grid>
-     <WrapPanel x:Name="CategoryPanel" Grid.Row="1" Margin="0,14,0,10">
-      <Button Content="الكل" Tag="الكل" Click="Category_Click" Padding="14,8" Margin="2" Background="#2457C5" Foreground="White" BorderThickness="0"/>
-      <Button Content="فطائر" Tag="فطائر" Click="Category_Click" Padding="14,8" Margin="2"/>
-      <Button Content="مكرونات" Tag="مكرونات" Click="Category_Click" Padding="14,8" Margin="2"/>
-      <Button Content="مشروبات" Tag="مشروبات" Click="Category_Click" Padding="14,8" Margin="2"/>
-      <Button Content="حلويات" Tag="حلويات" Click="Category_Click" Padding="14,8" Margin="2"/>
-     </WrapPanel>
-     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="ProductsPanel" Columns="3">
-      <Button Style="{StaticResource ProductButton}" Tag="فطير مشلتت|65|فطائر" Click="Product_Click"><StackPanel><Border Background="#FFF2E7" CornerRadius="8" Height="72"><TextBlock Text="🥧" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="فطير مشلتت" FontWeight="SemiBold" Foreground="#26344B" Margin="0,9,0,4"/><TextBlock Text="65.00 ج.م" Foreground="#2457C5" FontWeight="Bold"/></StackPanel></Button>
-      <Button Style="{StaticResource ProductButton}" Tag="مكرونة وايت صوص|85|مكرونات" Click="Product_Click"><StackPanel><Border Background="#FFF4E5" CornerRadius="8" Height="72"><TextBlock Text="🍝" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="مكرونة وايت صوص" FontWeight="SemiBold" Foreground="#26344B" Margin="0,9,0,4"/><TextBlock Text="85.00 ج.م" Foreground="#2457C5" FontWeight="Bold"/></StackPanel></Button>
-      <Button Style="{StaticResource ProductButton}" Tag="عصير مانجو|35|مشروبات" Click="Product_Click"><StackPanel><Border Background="#FFF6D9" CornerRadius="8" Height="72"><TextBlock Text="🥭" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="عصير مانجو" FontWeight="SemiBold" Foreground="#26344B" Margin="0,9,0,4"/><TextBlock Text="35.00 ج.م" Foreground="#2457C5" FontWeight="Bold"/></StackPanel></Button>
-      <Button Style="{StaticResource ProductButton}" Tag="شاي|15|مشروبات" Click="Product_Click"><StackPanel><Border Background="#F1EDE7" CornerRadius="8" Height="72"><TextBlock Text="☕" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="شاي" FontWeight="SemiBold" Foreground="#26344B" Margin="0,9,0,4"/><TextBlock Text="15.00 ج.م" Foreground="#2457C5" FontWeight="Bold"/></StackPanel></Button>
-      <Button Style="{StaticResource ProductButton}" Tag="تشيز كيك|55|حلويات" Click="Product_Click"><StackPanel><Border Background="#FCEEF2" CornerRadius="8" Height="72"><TextBlock Text="🍰" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="تشيز كيك" FontWeight="SemiBold" Foreground="#26344B" Margin="0,9,0,4"/><TextBlock Text="55.00 ج.م" Foreground="#2457C5" FontWeight="Bold"/></StackPanel></Button>
-      <Button Style="{StaticResource ProductButton}" Tag="قهوة|25|مشروبات" Click="Product_Click"><StackPanel><Border Background="#F1EDE7" CornerRadius="8" Height="72"><TextBlock Text="☕" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="قهوة" FontWeight="SemiBold" Foreground="#26344B" Margin="0,9,0,4"/><TextBlock Text="25.00 ج.م" Foreground="#2457C5" FontWeight="Bold"/></StackPanel></Button>
-     </UniformGrid></ScrollViewer>
+     <WrapPanel x:Name="CategoryPanel" Grid.Row="1" Margin="0,14,0,10"/>
+     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="ProductsPanel" Columns="3"/></ScrollViewer>
     </Grid>
    </Border>
    <Border Grid.Column="2" Background="White" CornerRadius="13" Padding="16" Margin="8,0,0,0" BorderBrush="#E5E9F0" BorderThickness="1">
@@ -89,7 +76,7 @@
      <Grid Grid.Row="1" Margin="0,18,0,14"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
       <TextBox x:Name="OrdersSearchBox" Grid.Column="0" Height="40" Padding="10" VerticalContentAlignment="Center" ToolTip="رقم الطلب أو العميل أو الهاتف أو الطاولة" TextChanged="OrdersSearch_TextChanged"/>
       <ComboBox x:Name="OrdersTypeFilter" Grid.Column="1" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الأنواع"/><ComboBoxItem Content="صالة"/><ComboBoxItem Content="تيك أواي"/><ComboBoxItem Content="دليفري"/></ComboBox>
-      <ComboBox x:Name="OrdersStatusFilter" Grid.Column="2" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الحالات"/><ComboBoxItem Content="مفتوح"/><ComboBoxItem Content="مغلق"/><ComboBoxItem Content="ملغي"/></ComboBox>
+      <ComboBox x:Name="OrdersStatusFilter" Grid.Column="2" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الحالات"/><ComboBoxItem Content="مفتوح"/><ComboBoxItem Content="معلق"/><ComboBoxItem Content="مرسل للمطبخ"/><ComboBoxItem Content="قيد التحضير"/><ComboBoxItem Content="جاهز"/><ComboBoxItem Content="تم التقديم"/><ComboBoxItem Content="مكتمل"/><ComboBoxItem Content="ملغي"/></ComboBox>
       <DatePicker x:Name="OrdersFromDate" Grid.Column="3" Margin="6,0" Height="40" SelectedDateChanged="OrdersDate_Changed"/>
      </Grid>
      <DataGrid x:Name="OrdersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">

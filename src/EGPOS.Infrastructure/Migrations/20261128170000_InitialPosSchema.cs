@@ -10,6 +10,20 @@ public sealed class InitialPosSchema : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        // The production EG SOFT database uses the current public schema. Never create
+        // a parallel legacy pos_* schema there.
+        migrationBuilder.Sql("""
+            DO $egpos_guard$
+            BEGIN
+                IF to_regclass('public.products') IS NOT NULL
+                   AND to_regclass('public.orders') IS NOT NULL THEN
+                    RAISE EXCEPTION
+                        'The legacy POS migration is blocked: this database already contains the EG SOFT public schema. Map the application to the existing schema instead of creating pos_* tables.';
+                END IF;
+            END
+            $egpos_guard$;
+            """);
+
         migrationBuilder.Sql("""
             CREATE TABLE IF NOT EXISTS pos_categories (
                 "Id" uuid PRIMARY KEY,

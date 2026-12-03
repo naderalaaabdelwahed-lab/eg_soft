@@ -1,0 +1,30 @@
+<Page x:Class="EGPOS.Desktop.Pages.LoginPage"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="تسجيل الدخول" FlowDirection="RightToLeft" Background="Transparent" FontFamily="Segoe UI">
+ <Grid>
+  <Border Width="430" Padding="30" Background="White" CornerRadius="16"
+          BorderBrush="#E5E9F0" BorderThickness="1" HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+   <StackPanel>
+    <TextBlock Text="EG SOFT" FontSize="30" FontWeight="Bold" Foreground="#17243B"
+               HorizontalAlignment="Center"/>
+    <TextBlock Text="تسجيل الدخول إلى نظام إدارة المطعم" FontSize="13"
+               Foreground="#7B879B" HorizontalAlignment="Center" Margin="0,8,0,24"/>
+    <TextBlock Text="البريد الإلكتروني" FontWeight="SemiBold" Foreground="#526078"/>
+    <TextBox x:Name="EmailBox" Height="42" Padding="10" Margin="0,7,0,16"
+             VerticalContentAlignment="Center"/>
+    <TextBlock Text="كلمة المرور" FontWeight="SemiBold" Foreground="#526078"/>
+    <PasswordBox x:Name="PasswordInput" Height="42" Padding="10" Margin="0,7,0,18"/>
+    <TextBlock x:Name="StatusText" Foreground="#C34444" TextWrapping="Wrap"
+               Margin="0,0,0,12"/>
+    <Button x:Name="LoginButton" Content="تسجيل الدخول" Height="44"
+            Background="#2457C5" Foreground="White" FontWeight="Bold"
+            BorderThickness="0" Click="Login_Click"/>
+    <TextBlock Text="يتم التحقق من الحساب عبر Supabase Auth"
+               FontSize="10" Foreground="#9AA4B5" HorizontalAlignment="Center"
+               Margin="0,16,0,0"/>
+   </StackPanel>
+  </Border>
+ </Grid>
+</Page>
