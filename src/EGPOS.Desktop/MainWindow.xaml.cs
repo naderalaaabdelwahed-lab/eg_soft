@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Navigation;
+using EGPOS.Desktop.Theme;
 
 namespace EGPOS.Desktop;
 
@@ -39,7 +40,7 @@ public partial class MainWindow : Window
     {
         await ApiSession.LogoutAsync();
         ShowLogin();
-        SetConnectionStatus("تم تسجيل الخروج", Color.FromRgb(123, 135, 155));
+        SetConnectionStatus("تم تسجيل الخروج", Palette.TextMuted);
     }
 
     private void Dashboard_Click(object sender, RoutedEventArgs e) => MainFrame.Navigate(new Pages.DashboardPage());
@@ -68,25 +69,25 @@ public partial class MainWindow : Window
             using var response = await ApiSession.Client.GetAsync("api/health/database");
             if (!response.IsSuccessStatusCode)
             {
-                SetConnectionStatus("مشكلة في قاعدة البيانات", Color.FromRgb(217, 119, 6));
+                SetConnectionStatus("مشكلة في قاعدة البيانات", Palette.Warning);
                 return;
             }
             await using var stream = await response.Content.ReadAsStreamAsync();
             using var json = await JsonDocument.ParseAsync(stream);
             var status = json.RootElement.TryGetProperty("status", out var value) ? value.GetString() : null;
             if (string.Equals(status, "connected", StringComparison.OrdinalIgnoreCase))
-                SetConnectionStatus("متصل بقاعدة البيانات", Color.FromRgb(34, 160, 107));
+                SetConnectionStatus("متصل بقاعدة البيانات", Palette.Success);
             else
-                SetConnectionStatus("تعذر التحقق من قاعدة البيانات", Color.FromRgb(217, 119, 6));
+                SetConnectionStatus("تعذر التحقق من قاعدة البيانات", Palette.Warning);
         }
-        catch (HttpRequestException) { SetConnectionStatus("الـ API غير متصل", Color.FromRgb(220, 70, 70)); }
-        catch (TaskCanceledException) { SetConnectionStatus("انتهت مهلة الاتصال", Color.FromRgb(220, 70, 70)); }
-        catch (JsonException) { SetConnectionStatus("استجابة غير صحيحة", Color.FromRgb(220, 70, 70)); }
+        catch (HttpRequestException) { SetConnectionStatus("الـ API غير متصل", Palette.Danger); }
+        catch (TaskCanceledException) { SetConnectionStatus("انتهت مهلة الاتصال", Palette.Danger); }
+        catch (JsonException) { SetConnectionStatus("استجابة غير صحيحة", Palette.Danger); }
     }
 
-    private void SetConnectionStatus(string message, Color color)
+    private void SetConnectionStatus(string message, System.Windows.Media.Brush brush)
     {
         ConnectionStatusText.Text = message;
-        ConnectionStatusDot.Fill = new SolidColorBrush(color);
+        ConnectionStatusDot.Fill = brush;
     }
 }

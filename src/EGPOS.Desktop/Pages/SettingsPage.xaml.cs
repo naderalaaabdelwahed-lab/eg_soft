@@ -1,4 +1,5 @@
 using System.Windows;
+using EGPOS.Desktop.Theme;
 using System.Windows.Controls;
 
 namespace EGPOS.Desktop.Pages;
@@ -31,13 +32,13 @@ public partial class SettingsPage : Page
     {
         if (!int.TryParse(TablesCountInput.Text, out var count) || count < 1 || count > 100)
         {
-            HallSettingsStatus.Foreground = System.Windows.Media.Brushes.IndianRed;
+            HallSettingsStatus.Foreground = EGPOS.Desktop.Theme.Palette.Danger;
             HallSettingsStatus.Text = "أدخل عددًا صحيحًا من 1 إلى 100.";
             return;
         }
 
         HallSettings.SaveTableCount(count);
-        HallSettingsStatus.Foreground = System.Windows.Media.Brushes.SeaGreen;
+        HallSettingsStatus.Foreground = EGPOS.Desktop.Theme.Palette.Success;
         HallSettingsStatus.Text = $"تم حفظ عدد الطاولات: {count}. افتح شاشة الصالة لعرضها.";
     }
 }

@@ -1,1 +1,58 @@
-<Page x:Class="EGPOS.Desktop.Pages.UnitsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="الوحدات" FlowDirection="RightToLeft" Background="Transparent" FontFamily="Segoe UI"><StackPanel><TextBlock Text="وحدات القياس" FontSize="24" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="إدارة وحدات وزن وحجم وعدد وطول المستخدمة في المخزون" Foreground="#7B879B" Margin="0,5,0,15"/><Border Background="White" BorderBrush="#E7EBF2" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions><TextBox x:Name="NameBox" Height="40" Margin="3" Padding="8" ToolTip="اسم الوحدة"/><TextBox x:Name="AbbreviationBox" Grid.Column="1" Height="40" Margin="3" Padding="8" ToolTip="اختصار الوحدة"/><ComboBox x:Name="TypeBox" Grid.Column="2" Height="40" Margin="3"><ComboBoxItem Content="وزن" Tag="weight"/><ComboBoxItem Content="حجم" Tag="volume"/><ComboBoxItem Content="عدد" Tag="count"/><ComboBoxItem Content="طول" Tag="length"/></ComboBox><TextBox x:Name="DecimalBox" Grid.Column="3" Height="40" Width="80" Margin="3" Padding="8" Text="2" ToolTip="المنازل العشرية"/><Button Grid.Row="1" Grid.ColumnSpan="4" Content="إضافة وحدة" Click="Save_Click" Background="#2457C5" Foreground="White" BorderThickness="0" Padding="14,8" Margin="3" HorizontalAlignment="Left"/></Grid></Border><Border Background="White" BorderBrush="#E7EBF2" BorderThickness="1" CornerRadius="12" Padding="12"><DataGrid x:Name="UnitsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeight="42"><DataGrid.Columns><DataGridTextColumn Header="اسم الوحدة" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="الاختصار" Binding="{Binding Abbreviation}" Width="*"/><DataGridTextColumn Header="النوع" Binding="{Binding TypeText}" Width="*"/><DataGridTextColumn Header="المنازل العشرية" Binding="{Binding DecimalPlaces}" Width="*"/></DataGrid.Columns></DataGrid></Border><TextBlock x:Name="StatusText" Foreground="#7B879B" Margin="8"/></StackPanel></Page>
+<Page x:Class="EGPOS.Desktop.Pages.UnitsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="وحدات القياس"
+      FlowDirection="RightToLeft"
+      Background="Transparent"
+      Foreground="{StaticResource TextPrimaryBrush}"
+      FontFamily="{StaticResource AppFont}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,18">
+            <TextBlock Text="وحدات القياس" Style="{StaticResource PageTitleText}"/>
+            <TextBlock Text="إدارة وحدات وزن وحجم وعدد وطول المستخدمة في المخزون" Style="{StaticResource PageSubtitleText}"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="18" Margin="0,0,0,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="120"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="NameBox" Height="40" Tag="اسم الوحدة" Margin="0,0,8,0" ToolTip="اسم الوحدة"/>
+                <TextBox x:Name="AbbreviationBox" Grid.Column="1" Height="40" Tag="الاختصار" Margin="0,0,8,0" ToolTip="اختصار الوحدة"/>
+                <ComboBox x:Name="TypeBox" Grid.Column="2" Height="40" Margin="0,0,8,0">
+                    <ComboBoxItem Content="وزن" Tag="weight"/>
+                    <ComboBoxItem Content="حجم" Tag="volume"/>
+                    <ComboBoxItem Content="عدد" Tag="count"/>
+                    <ComboBoxItem Content="طول" Tag="length"/>
+                </ComboBox>
+                <TextBox x:Name="DecimalBox" Grid.Column="3" Height="40" Text="2" Margin="0,0,8,0" ToolTip="المنازل العشرية"/>
+                <Button Grid.Column="4" Content="إضافة وحدة" Style="{StaticResource PrimaryButton}" Height="40"
+                        Padding="20,0" Click="Save_Click"/>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="18">
+            <DataGrid x:Name="UnitsGrid">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="اسم الوحدة" Binding="{Binding Name}" Width="2*"/>
+                    <DataGridTextColumn Header="الاختصار" Binding="{Binding Abbreviation}" Width="*"/>
+                    <DataGridTextColumn Header="النوع" Binding="{Binding TypeText}" Width="*"/>
+                    <DataGridTextColumn Header="المنازل العشرية" Binding="{Binding DecimalPlaces}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <TextBlock Grid.Row="3" x:Name="StatusText" Style="{StaticResource MutedText}" Margin="4,12,4,0"/>
+    </Grid>
+</Page>

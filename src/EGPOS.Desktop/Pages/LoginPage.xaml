@@ -1,31 +1,83 @@
 <Page x:Class="EGPOS.Desktop.Pages.LoginPage"
- xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="تسجيل الدخول" FlowDirection="RightToLeft" Background="Transparent" FontFamily="Segoe UI">
- <Grid>
-  <Border Width="430" Padding="30" Background="White" CornerRadius="16"
-          BorderBrush="#E5E9F0" BorderThickness="1" HorizontalAlignment="Center"
-          VerticalAlignment="Center">
-   <StackPanel>
-    <TextBlock Text="EG SOFT" FontSize="30" FontWeight="Bold" Foreground="#17243B"
-               HorizontalAlignment="Center"/>
-    <TextBlock Text="تسجيل الدخول إلى نظام إدارة المطعم" FontSize="13"
-               Foreground="#7B879B" HorizontalAlignment="Center" Margin="0,8,0,24"/>
-    <TextBlock Text="البريد الإلكتروني" FontWeight="SemiBold" Foreground="#526078"/>
-    <TextBox x:Name="EmailBox" Height="42" Padding="10" Margin="0,7,0,16"
-             VerticalContentAlignment="Center"/>
-    <CheckBox x:Name="RememberEmailCheck" Content="تذكر البريد الإلكتروني" Margin="0,0,0,12" Foreground="#526078" IsChecked="True"/>
-    <TextBlock Text="كلمة المرور" FontWeight="SemiBold" Foreground="#526078"/>
-    <PasswordBox x:Name="PasswordInput" Height="42" Padding="10" Margin="0,7,0,18"/>
-    <TextBlock x:Name="StatusText" Foreground="#C34444" TextWrapping="Wrap"
-               Margin="0,0,0,12"/>
-    <Button x:Name="LoginButton" Content="تسجيل الدخول" Height="44"
-            Background="#2457C5" Foreground="White" FontWeight="Bold"
-            BorderThickness="0" Click="Login_Click"/>
-    <TextBlock Text="يتم التحقق من الحساب عبر Supabase Auth"
-               FontSize="10" Foreground="#9AA4B5" HorizontalAlignment="Center"
-               Margin="0,16,0,0"/>
-   </StackPanel>
-  </Border>
- </Grid>
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="تسجيل الدخول"
+      FlowDirection="RightToLeft"
+      Background="{StaticResource AppBgBrush}"
+      Foreground="{StaticResource TextPrimaryBrush}"
+      FontFamily="{StaticResource AppFont}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.15*"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Brand panel -->
+        <Border Grid.Column="0" CornerRadius="0">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#FF131C2E" Offset="0"/>
+                    <GradientStop Color="#FF0B0F14" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid Margin="64,72">
+                <StackPanel VerticalAlignment="Center">
+                    <Border Width="56" Height="56" CornerRadius="16" Background="{StaticResource AccentBrush}" HorizontalAlignment="Right">
+                        <TextBlock Text="EG" FontSize="20" FontWeight="Bold" Foreground="#FF0B0F14"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="EG SOFT" FontSize="40" FontWeight="Bold" Margin="0,26,0,0"/>
+                    <TextBlock Text="نظام إدارة نقاط البيع للمطاعم والمحلات"
+                               FontSize="15" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,10,0,0"/>
+                    <StackPanel Margin="0,44,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <Path Style="{StaticResource IconPath}" Stroke="{StaticResource AccentBrush}" Data="M3.5,3.5 H10 V10 H3.5 Z M14,3.5 H20.5 V10 H14 Z M3.5,14 H10 V20.5 H3.5 Z M14,14 H20.5 V20.5 H14 Z" VerticalAlignment="Center"/>
+                            <TextBlock Text="كاشير وصالة وتيك أواي ودليفري في شاشة واحدة" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <Path Style="{StaticResource IconPath}" Stroke="{StaticResource AccentBrush}" Data="M4,4 H20 M4,12 H20 M4,20 H20 M8,4 V12 M16,12 V20" VerticalAlignment="Center"/>
+                            <TextBlock Text="مخزون ووصفات وموردين وفواتير مترابطة" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource IconPath}" Stroke="{StaticResource AccentBrush}" Data="M4.5,20 V13 M9.5,20 V7 M14.5,20 V10 M19.5,20 V15" VerticalAlignment="Center"/>
+                            <TextBlock Text="تقارير مبيعات وأرباح محدّثة لحظة بلحظة" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock Text="EG SOFT © 2026" FontSize="11" Foreground="{StaticResource TextMutedBrush}"
+                           VerticalAlignment="Bottom" HorizontalAlignment="Right"/>
+            </Grid>
+        </Border>
+
+        <!-- Form -->
+        <Grid Grid.Column="1">
+            <Border Style="{StaticResource Card}" Width="420" Padding="34" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="تسجيل الدخول" FontSize="24" FontWeight="SemiBold"/>
+                    <TextBlock Text="ادخل بيانات حسابك للوصول إلى النظام" FontSize="13"
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,8,0,28"/>
+
+                    <TextBlock Text="البريد الإلكتروني" Style="{StaticResource LabelText}"/>
+                    <TextBox x:Name="EmailBox" Height="44" Tag="name@restaurant.com" Margin="0,0,0,16"/>
+
+                    <TextBlock Text="كلمة المرور" Style="{StaticResource LabelText}"/>
+                    <PasswordBox x:Name="PasswordInput" Height="44" Margin="0,0,0,14"/>
+
+                    <CheckBox x:Name="RememberEmailCheck" Content="تذكر البريد الإلكتروني" IsChecked="True" Margin="0,0,0,18"/>
+
+                    <TextBlock x:Name="StatusText" Foreground="{StaticResource DangerBrush}" FontSize="12"
+                               TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                    <Button x:Name="LoginButton" Content="تسجيل الدخول" Height="46" Style="{StaticResource PrimaryButton}"
+                            Click="Login_Click"/>
+
+                    <TextBlock Text="يتم التحقق من الحساب عبر Supabase Auth" FontSize="11"
+                               Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,20,0,0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
 </Page>

@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using EGPOS.Desktop.Theme;
 using System.Windows.Input;
 
 namespace EGPOS.Desktop.Pages;
@@ -147,8 +148,8 @@ public partial class SalesPage : Page
         foreach (var button in new[] { HallButton, TakeawayButton, DeliveryButton, AllButton, SalesButton })
         {
             bool selected = Equals(button.Tag, _orderMode);
-            button.Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : new SolidColorBrush(Color.FromRgb(241, 244, 249));
-            button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
+            button.Background = selected ? Palette.Accent : Brushes.Transparent;
+            button.Foreground = selected ? Palette.AppBg : Palette.TextSecondary;
         }
 
         if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = (_orderMode == "الدليفري" || _orderMode == "التيك أواي") ? Visibility.Visible : Visibility.Collapsed;
@@ -211,9 +212,10 @@ public partial class SalesPage : Page
             Tag = categoryId,
             Padding = new Thickness(14, 8, 14, 8),
             Margin = new Thickness(2),
-            Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : Brushes.WhiteSmoke,
-            Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120)),
-            BorderThickness = new Thickness(0)
+            Background = selected ? Palette.Accent : Palette.SurfaceAlt,
+            Foreground = selected ? Palette.AppBg : Palette.TextSecondary,
+            BorderThickness = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand
         };
         button.Click += Category_Click;
         CategoryPanel.Children.Add(button);
@@ -224,44 +226,33 @@ public partial class SalesPage : Page
         ProductsPanel.Children.Clear();
         foreach (var product in _products)
         {
-            var card = new StackPanel { MinHeight = 105 };
-            card.Children.Add(new Border
-            {
-                Background = new SolidColorBrush(Color.FromRgb(242, 246, 255)),
-                CornerRadius = new CornerRadius(8),
-                Height = 42,
-                Child = new TextBlock
-                {
-                    Text = "🍽️",
-                    FontSize = 22,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            });
+            var card = new StackPanel { MinHeight = 74 };
             card.Children.Add(new TextBlock
             {
                 Text = product.Name,
+                FontSize = 13.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)),
-                Margin = new Thickness(0, 4, 0, 3),
+                Foreground = Palette.TextPrimary,
                 TextWrapping = TextWrapping.Wrap
             });
             card.Children.Add(new TextBlock
             {
                 Text = $"{product.SalePrice:N2} ج.م",
-                Foreground = new SolidColorBrush(Color.FromRgb(36, 87, 197)),
-                FontWeight = FontWeights.Bold
+                Foreground = Palette.Accent,
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 10, 0, 0)
             });
 
             var button = new Button
             {
-                Style = (Style)FindResource("ProductButton"),
+                Style = (Style)FindResource("ProductTile"),
                 Tag = product,
-                Content = card
+                Content = card,
+                MinHeight = 86,
+                MaxHeight = 120
             };
             button.Click += Product_Click;
-            button.MinHeight = 105;
-            button.MaxHeight = 125;
             ProductsPanel.Children.Add(button);
         }
         FilterProducts();
@@ -284,8 +275,8 @@ public partial class SalesPage : Page
         foreach (var item in CategoryPanel.Children.OfType<Button>())
         {
             bool selected = Equals(item.Tag as string, _categoryId);
-            item.Background = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : Brushes.WhiteSmoke;
-            item.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
+            item.Background = selected ? Palette.Accent : Palette.SurfaceAlt;
+            item.Foreground = selected ? Palette.AppBg : Palette.TextSecondary;
         }
         FilterProducts();
     }
@@ -319,7 +310,7 @@ public partial class SalesPage : Page
         panel.Children.Add(new TextBlock { Text = $"قيمة الخصم (الحد الأقصى {GetSubtotal():N2} ج.م):", FontSize = 14, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(input);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
-        var apply = new Button { Content = "تطبيق", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(36, 87, 197)), Foreground = Brushes.White, BorderThickness = new Thickness(0) };
+        var apply = new Button { Content = "تطبيق", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 8, 0), Background = Palette.Accent, Foreground = Palette.AppBg, BorderThickness = new Thickness(0) };
         var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 8, 16, 8) };
         buttons.Children.Add(apply); buttons.Children.Add(cancel); panel.Children.Add(buttons);
         var dialog = new Window { Title = "تحديد خصم", Width = 360, Height = 190, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Window.GetWindow(this), Content = panel, ResizeMode = ResizeMode.NoResize };
@@ -365,8 +356,8 @@ public partial class SalesPage : Page
         foreach (var item in ((Panel)button.Parent).Children.OfType<Button>())
         {
             bool selected = Equals(item.Tag, method);
-            item.Background = selected ? new SolidColorBrush(Color.FromRgb(234, 240, 255)) : Brushes.WhiteSmoke;
-            item.Foreground = selected ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : new SolidColorBrush(Color.FromRgb(82, 96, 120));
+            item.Background = selected ? Palette.AccentSoft : Palette.SurfaceAlt;
+            item.Foreground = selected ? Palette.Accent : Palette.TextSecondary;
         }
     }
 
@@ -442,7 +433,7 @@ public partial class SalesPage : Page
         grid.Columns.Add(new DataGridTextColumn{Header="الإجمالي",Binding=new System.Windows.Data.Binding("Total"),Width=1});
         panel.Children.Add(grid);
         panel.Children.Add(new TextBlock{Text=$"الإجمالي: {row.Total}",FontSize=18,FontWeight=FontWeights.Bold,Margin=new Thickness(0,12,0,8)});
-        var print=new Button{Content="طباعة الإيصال",Padding=new Thickness(12),Background=new SolidColorBrush(Color.FromRgb(36,87,197)),Foreground=Brushes.White};
+        var print=new Button{Content="طباعة الإيصال",Padding=new Thickness(12),Background=Palette.Accent,Foreground=Palette.AppBg};
         print.Click+=(_,_)=>PrintReceipt(row); panel.Children.Add(print);
         new Window{Title="تفاصيل الطلب",Width=650,Height=520,Owner=Window.GetWindow(this),WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=panel}.ShowDialog();
     }
@@ -482,7 +473,7 @@ public partial class SalesPage : Page
         CartPanel.Children.Clear();
         if (_cart.Count == 0)
         {
-            CartPanel.Children.Add(new TextBlock { Text = "السلة فارغة — اختار منتجات من المنيو", Foreground = new SolidColorBrush(Color.FromRgb(154, 164, 181)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 35, 0, 0) });
+            CartPanel.Children.Add(new TextBlock { Text = "السلة فارغة — اختار منتجات من المنيو", Foreground = Palette.TextMuted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 35, 0, 0) });
         }
         foreach (var item in _cart)
         {
@@ -490,22 +481,22 @@ public partial class SalesPage : Page
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var details = new StackPanel();
-            details.Children.Add(new TextBlock { Text = item.Name, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(38, 52, 75)) });
-            details.Children.Add(new TextBlock { Text = $"{item.Price:N2} × {item.Quantity} = {item.Price * item.Quantity:N2} ج.م", FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(135, 146, 165)), Margin = new Thickness(0, 3, 0, 0) });
-            if (!string.IsNullOrWhiteSpace(item.Note)) details.Children.Add(new TextBlock { Text = "ملاحظة: " + item.Note, Foreground = Brushes.DarkOrange, FontSize = 11 });
+            details.Children.Add(new TextBlock { Text = item.Name, FontWeight = FontWeights.SemiBold, Foreground = Palette.TextPrimary });
+            details.Children.Add(new TextBlock { Text = $"{item.Price:N2} × {item.Quantity} = {item.Price * item.Quantity:N2} ج.م", FontSize = 11, Foreground = Palette.TextMuted, Margin = new Thickness(0, 3, 0, 0) });
+            if (!string.IsNullOrWhiteSpace(item.Note)) details.Children.Add(new TextBlock { Text = "ملاحظة: " + item.Note, Foreground = Palette.Warning, FontSize = 11 });
             details.MouseLeftButtonDown += (_, ev) => { if (ev.ClickCount == 2) EditItemNote(item); };
             details.ToolTip = "اضغط مرتين لإضافة تعليق";
             Grid.SetColumn(details, 0);
             row.Children.Add(details);
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var qtyBox = new TextBox { Text = item.Quantity.ToString(), Width = 42, Height = 30, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(2), Tag = item };
+            var qtyBox = new TextBox { Text = item.Quantity.ToString(), Width = 44, Height = 30, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(2), Tag = item };
             qtyBox.LostFocus += (_, _) => { if (int.TryParse(qtyBox.Text, out var q) && q > 0) item.Quantity = q; else qtyBox.Text = item.Quantity.ToString(); UpdateCart(); };
-            var minus = new Button { Content = "−", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
+            var minus = new Button { Content = "−", Tag = item, Height = 30, Width = 30, Padding = new Thickness(0), Margin = new Thickness(2) };
             minus.Click += (_, _) => { if (item.Quantity > 1) item.Quantity--; else _cart.Remove(item); UpdateCart(); };
-            var plus = new Button { Content = "+", Tag = item, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(2), MinWidth = 30 };
+            var plus = new Button { Content = "+", Tag = item, Height = 30, Width = 30, Padding = new Thickness(0), Margin = new Thickness(2) };
             plus.Click += (_, _) => { item.Quantity++; UpdateCart(); };
-            var remove = new Button { Content = "×", Tag = item, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(2), Foreground = Brushes.Firebrick };
+            var remove = new Button { Content = "×", Tag = item, Height = 30, Width = 30, Padding = new Thickness(0), Margin = new Thickness(2), Foreground = Palette.Danger, Background = Palette.DangerSoft };
             remove.Click += (_, _) => { _cart.Remove(item); UpdateCart(); };
             actions.Children.Add(minus); actions.Children.Add(qtyBox); actions.Children.Add(plus); actions.Children.Add(remove);
             Grid.SetColumn(actions, 1);
@@ -544,15 +535,23 @@ public partial class SalesPage : Page
                 "reserved" => "محجوزة",
                 _ => table.Status
             };
-            var bg = localOrder || table.Status.Equals("occupied", StringComparison.OrdinalIgnoreCase)
-                ? Color.FromRgb(255, 215, 220)
-                : table.Status.Equals("reserved", StringComparison.OrdinalIgnoreCase)
-                    ? Color.FromRgb(255, 239, 184) : Color.FromRgb(207, 244, 211);
+            var occupied = localOrder || table.Status.Equals("occupied", StringComparison.OrdinalIgnoreCase);
+            var reserved = table.Status.Equals("reserved", StringComparison.OrdinalIgnoreCase);
+            var accent = occupied ? Palette.Danger : reserved ? Palette.Warning : Palette.Success;
+            var surface = occupied ? Palette.DangerSoft : reserved ? Palette.WarningSoft : Palette.SuccessSoft;
+            var selected = _selectedHallTable?.Id == table.Id;
             var cardContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            cardContent.Children.Add(new TextBlock { Text = "♧", FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center });
-            cardContent.Children.Add(new TextBlock { Text = $"طاولة {table.TableNumber}", FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
-            cardContent.Children.Add(new TextBlock { Text = status, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,5,0,0) });
-            var card = new Button { Content = cardContent, Tag = table, Margin = new Thickness(5), Padding = new Thickness(8), MinHeight = 70, Background = new SolidColorBrush(bg), BorderBrush = _selectedHallTable?.Id == table.Id ? new SolidColorBrush(Color.FromRgb(36,87,197)) : new SolidColorBrush(Color.FromRgb(120,190,130)), BorderThickness = _selectedHallTable?.Id == table.Id ? new Thickness(3) : new Thickness(1), FontWeight = FontWeights.SemiBold };
+            cardContent.Children.Add(new TextBlock { Text = table.TableNumber, FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Palette.TextPrimary, HorizontalAlignment = HorizontalAlignment.Center });
+            cardContent.Children.Add(new TextBlock { Text = status, FontSize = 11, Foreground = accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
+            var card = new Button
+            {
+                Content = cardContent,
+                Tag = table,
+                Style = (Style)FindResource("TableTile"),
+                Background = surface,
+                BorderBrush = selected ? Palette.Accent : Palette.BorderSoft,
+                BorderThickness = selected ? new Thickness(2) : new Thickness(1)
+            };
             card.Click += HallTable_Click;
             card.PreviewMouseLeftButtonDown += HallTable_PreviewMouseLeftButtonDown;
             HallTablesGrid.Children.Add(card);
@@ -616,7 +615,7 @@ public partial class SalesPage : Page
         List<CartItem> items = _selectedHallTable is null ? new List<CartItem>() : _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : GetSavedHallOrderCart(_selectedHallTable);
         if (items.Count == 0)
         {
-            HallPreviewPanel.Children.Add(new TextBlock { Text = "لا يوجد طلب محلي على هذه الطاولة. ضغطتان على الطاولة لبدء الطلب.", Foreground = new SolidColorBrush(Color.FromRgb(135,146,165)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12,25,12,25), TextWrapping = TextWrapping.Wrap });
+            HallPreviewPanel.Children.Add(new TextBlock { Text = "لا يوجد طلب محلي على هذه الطاولة. ضغطتان على الطاولة لبدء الطلب.", Foreground = Palette.TextMuted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12,25,12,25), TextWrapping = TextWrapping.Wrap });
         }
         else
         {

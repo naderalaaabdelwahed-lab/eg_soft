@@ -4,54 +4,11 @@
       Title="الصالة والطاولات"
       FlowDirection="RightToLeft"
       Background="Transparent"
-      FontFamily="Segoe UI">
+      Foreground="{StaticResource TextPrimaryBrush}"
+      FontFamily="{StaticResource AppFont}">
     <Page.Resources>
-        <Style x:Key="CounterButton" TargetType="Button">
-            <Setter Property="Width" Value="34"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="FontSize" Value="18"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#2457C5"/>
-            <Setter Property="Background" Value="#EAF0FF"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="8">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="TableCard" TargetType="Button">
-            <Setter Property="MinWidth" Value="105"/>
-            <Setter Property="MinHeight" Value="90"/>
-            <Setter Property="Margin" Value="7"/>
-            <Setter Property="Padding" Value="8"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#17243B"/>
-            <Setter Property="BorderBrush" Value="#DCE3EF"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="13" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="BorderBrush" Value="#2457C5"/>
-                                <Setter Property="Background" Value="#F4F7FF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <!-- kept for code-behind: TablesPage.xaml.cs resolves "TableTile" -->
+        <Style x:Key="TableCard" TargetType="Button" BasedOn="{StaticResource TableTile}"/>
     </Page.Resources>
 
     <Grid>
@@ -60,23 +17,24 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- منطقة الطاولات: ثلثا الشاشة العلوي -->
-        <Border Grid.Row="0" Background="#F3F5F9" CornerRadius="14" Padding="16" Margin="0,0,0,12">
+        <!-- Tables -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <Grid Grid.Row="0" Margin="2,0,2,10">
+                <Grid Margin="0,0,0,14">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="الصالة والطاولات" FontSize="23" FontWeight="Bold" Foreground="#17243B"/>
-                        <TextBlock Text="اختار الترابيزة لعرض تفاصيلها وإدارة الطلب" FontSize="12" Foreground="#7B879B" Margin="0,4,0,0"/>
+                    <StackPanel>
+                        <TextBlock Text="الصالة والطاولات" Style="{StaticResource PageTitleText}" FontSize="22"/>
+                        <TextBlock Text="اختار الترابيزة لعرض تفاصيلها وإدارة الطلب" Style="{StaticResource PageSubtitleText}"/>
                     </StackPanel>
-                    <Button Grid.Column="1" Content="تحديث" Padding="12,7" Click="Refresh_Click" Background="#EAF0FF" Foreground="#2457C5" BorderThickness="0"/>
+                    <Button Grid.Column="1" Content="تحديث" Style="{StaticResource SecondaryButton}" Height="36"
+                            Padding="16,0" VerticalAlignment="Center" Click="Refresh_Click"/>
                 </Grid>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <UniformGrid x:Name="TablesGrid" Columns="4"/>
@@ -84,7 +42,7 @@
             </Grid>
         </Border>
 
-        <!-- الثلث السفلي: ثلاثة أجزاء بالطول، الوسط أكبر -->
+        <!-- Summary / selection / actions -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*"/>
@@ -92,45 +50,46 @@
                 <ColumnDefinition Width="1*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="White" BorderBrush="#E7EBF2" BorderThickness="1"
-                    CornerRadius="12" Padding="15" Margin="0,0,8,0">
+            <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,14,0">
                 <StackPanel>
-                    <TextBlock Text="ملخص الصالة" FontSize="15" FontWeight="Bold" Foreground="#17243B"/>
-                    <TextBlock Text="إجمالي الطاولات" FontSize="11" Foreground="#8994A6" Margin="0,13,0,3"/>
-                    <TextBlock x:Name="SummaryTablesCount" Text="12" FontSize="22" FontWeight="Bold" Foreground="#2457C5"/>
-                    <TextBlock x:Name="AvailableTablesText" Text="متاحة: —" FontSize="12" Foreground="#16A36A" Margin="0,9,0,0"/>
-                    <TextBlock x:Name="OccupiedTablesText" Text="مشغولة: —" FontSize="12" Foreground="#D97706" Margin="0,5,0,0"/>
+                    <TextBlock Text="ملخص الصالة" Style="{StaticResource SectionTitleText}"/>
+                    <TextBlock Text="إجمالي الطاولات" Style="{StaticResource KpiLabelText}" Margin="0,16,0,0"/>
+                    <TextBlock x:Name="SummaryTablesCount" Text="—" Style="{StaticResource KpiValueText}"
+                               Foreground="{StaticResource AccentBrush}"/>
+                    <TextBlock x:Name="AvailableTablesText" Text="متاحة: —" FontSize="12"
+                               Foreground="{StaticResource SuccessBrush}" Margin="0,14,0,0"/>
+                    <TextBlock x:Name="OccupiedTablesText" Text="مشغولة: —" FontSize="12"
+                               Foreground="{StaticResource WarningBrush}" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="1" Background="White" BorderBrush="#E7EBF2" BorderThickness="1"
-                    CornerRadius="12" Padding="17" Margin="4,0">
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20" Margin="0,0,14,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Text="الطاولة المحددة" FontSize="15" FontWeight="Bold" Foreground="#17243B"/>
+                    <TextBlock Text="الطاولة المحددة" Style="{StaticResource SectionTitleText}"/>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
-                        <TextBlock x:Name="SelectedTableTitle" Text="لم يتم اختيار طاولة" FontSize="17"
-                                   FontWeight="SemiBold" Foreground="#2457C5" HorizontalAlignment="Center"/>
-                        <TextBlock Text="اختار طاولة من القائمة بالأعلى"
-                                   FontSize="12" Foreground="#8994A6" TextWrapping="Wrap"
-                                   TextAlignment="Center" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="SelectedTableTitle" Text="لم يتم اختيار طاولة" FontSize="16"
+                                   FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Text="اختار طاولة من القائمة بالأعلى" FontSize="12"
+                                   Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"
+                                   TextAlignment="Center" Margin="0,10,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <Border Grid.Column="2" Background="White" BorderBrush="#E7EBF2" BorderThickness="1"
-                    CornerRadius="12" Padding="15" Margin="8,0,0,0">
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18">
                 <StackPanel>
-                    <TextBlock Text="إجراءات سريعة" FontSize="15" FontWeight="Bold" Foreground="#17243B"/>
-                    <Button Content="فتح طلب جديد" IsEnabled="False" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات" Height="36" Margin="0,13,0,0" Background="#2457C5"
-                            Foreground="White" BorderThickness="0" FontSize="12" Cursor="Hand"/>
-                    <Button Content="نقل طاولة" IsEnabled="False" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات" Height="34" Margin="0,8,0,0" Background="#EAF0FF"
-                            Foreground="#2457C5" BorderThickness="0" FontSize="12" Cursor="Hand"/>
-                    <Button Content="إغلاق الطلب" IsEnabled="False" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات" Height="34" Margin="0,8,0,0" Background="#F1F3F7"
-                            Foreground="#68758B" BorderThickness="0" FontSize="12" Cursor="Hand"/>
+                    <TextBlock Text="إجراءات سريعة" Style="{StaticResource SectionTitleText}"/>
+                    <Button Content="فتح طلب جديد" IsEnabled="False" Height="38" Margin="0,16,0,0"
+                            Style="{StaticResource PrimaryButton}" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات"/>
+                    <Button Content="نقل طاولة" IsEnabled="False" Height="36" Margin="0,8,0,0"
+                            Style="{StaticResource SecondaryButton}" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات"/>
+                    <Button Content="إغلاق الطلب" IsEnabled="False" Height="36" Margin="0,8,0,0"
+                            Style="{StaticResource GhostButton}" ToolTip="سيتم تفعيلها بعد ربط دورة الطلبات"/>
                 </StackPanel>
             </Border>
         </Grid>
