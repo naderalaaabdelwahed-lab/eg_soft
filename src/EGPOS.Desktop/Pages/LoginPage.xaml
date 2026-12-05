@@ -13,12 +13,13 @@
         </Grid.ColumnDefinitions>
 
         <!-- Brand panel -->
-        <Border Grid.Column="0" CornerRadius="0">
+        <Border Grid.Column="0" CornerRadius="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,1,0">
             <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#FF131C2E" Offset="0"/>
-                    <GradientStop Color="#FF0B0F14" Offset="1"/>
-                </LinearGradientBrush>
+                <RadialGradientBrush GradientOrigin="0.82,0.22" Center="0.82,0.22" RadiusX="1.1" RadiusY="1.1">
+                    <GradientStop Color="#FF1C2A45" Offset="0"/>
+                    <GradientStop Color="#FF111926" Offset="0.45"/>
+                    <GradientStop Color="#FF0B0F14" Offset="0.78"/>
+                </RadialGradientBrush>
             </Border.Background>
             <Grid Margin="64,72">
                 <StackPanel VerticalAlignment="Center">
