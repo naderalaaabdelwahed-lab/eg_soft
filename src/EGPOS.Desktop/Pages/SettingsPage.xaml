@@ -30,6 +30,44 @@
                 </StackPanel>
             </Border>
 
+            <Border Style="{StaticResource Card}" Padding="20" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="بيانات المحل والفاتورة" Style="{StaticResource SectionTitleText}"/>
+                    <TextBlock Text="تظهر هذه البيانات أعلى الإيصال المطبوع، والرقم الضريبي يُطبع مع رمز الاستجابة السريعة."
+                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,16"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,7,0">
+                            <TextBlock Text="اسم المحل" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="ShopNameBox" Height="38" Margin="0,0,0,12"/>
+                            <TextBlock Text="رقم الهاتف" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="ShopPhoneBox" Height="38" Margin="0,0,0,12"/>
+                            <TextBlock Text="نسبة الضريبة على الفرع (%)" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="TaxRateBox" Height="38" Text="0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="7,0,0,0">
+                            <TextBlock Text="العنوان" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="ShopAddressBox" Height="86" Margin="0,0,0,12" TextWrapping="Wrap" AcceptsReturn="True"
+                                     VerticalContentAlignment="Top" Padding="12,10"/>
+                            <TextBlock Text="الرقم الضريبي (التسجيل الضريبي)" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="ShopTaxNumberBox" Height="38"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Button x:Name="SaveShopButton" Content="حفظ بيانات المحل" Style="{StaticResource PrimaryButton}" Height="40"
+                                Padding="20,0" Click="SaveShopSettings_Click"/>
+                        <Button Content="إعادة التحميل" Style="{StaticResource GhostButton}" Height="40" Padding="16,0"
+                                Margin="10,0,0,0" Click="ReloadShopSettings_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ShopSettingsStatus" FontSize="12" Foreground="{StaticResource SuccessBrush}" Margin="0,14,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
             <Border Style="{StaticResource Card}" Padding="20">
                 <StackPanel>
                     <TextBlock Text="إعدادات النظام" Style="{StaticResource SectionTitleText}"/>

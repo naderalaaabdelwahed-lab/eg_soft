@@ -8,24 +8,142 @@
       FontFamily="{StaticResource AppFont}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,0,12">
-            <StackPanel Margin="0,0,0,18">
-                <TextBlock Text="التقارير" Style="{StaticResource PageTitleText}"/>
-                <TextBlock Text="تقارير المبيعات والمخزون والأداء" Style="{StaticResource PageSubtitleText}"/>
-            </StackPanel>
-            <Border Style="{StaticResource Card}" Padding="20">
+            <Grid Margin="0,0,0,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="التقارير والتحليلات" Style="{StaticResource SectionTitleText}"/>
-                    <Border Style="{StaticResource EmptyStateBox}" Margin="0,16,0,0">
-                        <StackPanel HorizontalAlignment="Center">
-                            <Border Width="46" Height="46" CornerRadius="12" Background="{StaticResource SurfaceBrush}" HorizontalAlignment="Center">
-                                <Path Style="{StaticResource IconPath}" Stroke="{StaticResource TextMutedBrush}" Margin="12"
-                                      Data="M4.5,20 V13 M9.5,20 V7 M14.5,20 V10 M19.5,20 V15"/>
+                    <TextBlock Text="تقرير نهاية اليوم" Style="{StaticResource PageTitleText}"/>
+                    <TextBlock Text="المبيعات حسب طريقة الدفع، الخصومات، المرتجعات، الضريبة والصافي — للوردية ولليوم"
+                               Style="{StaticResource PageSubtitleText}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <DatePicker x:Name="ReportDate" Width="150" Height="36"/>
+                    <Button Content="عرض" Style="{StaticResource PrimaryButton}" Height="36" Padding="18,0" Margin="8,0,0,0"
+                            Click="LoadReport_Click"/>
+                    <Button Content="طباعة" Style="{StaticResource GhostButton}" Height="36" Padding="16,0" Margin="8,0,0,0"
+                            Click="PrintReport_Click"/>
+                </StackPanel>
+            </Grid>
+
+            <Border x:Name="ReportBanner" Visibility="Collapsed" Margin="0,0,0,14"
+                    Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="14">
+                <TextBlock x:Name="ReportBannerText" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" FontSize="12.5"/>
+            </Border>
+
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,7,0">
+                    <StackPanel>
+                        <TextBlock Text="الوردية الحالية" Style="{StaticResource SectionTitleText}"/>
+                        <TextBlock x:Name="ShiftCaption" Text="لا توجد وردية مفتوحة" Style="{StaticResource MutedText}" Margin="0,6,0,14"/>
+                        <UniformGrid Columns="2" Margin="-5,0,-5,0">
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="إجمالي المبيعات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="ShiftGross" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
                             </Border>
-                            <TextBlock Text="لسه مفيش بيانات كفاية" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,0"/>
-                            <TextBlock Text="تقارير المبيعات والمخزون بتظهر بعد ما تتسجل عمليات فعلية في النظام." Style="{StaticResource MutedText}"
-                                       HorizontalAlignment="Center" Margin="0,6,0,0" TextAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="عدد الطلبات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="ShiftOrders" Text="0" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="الخصومات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="ShiftDiscounts" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="الضريبة" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="ShiftTax" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="المرتجعات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="ShiftReturns" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="الصافي" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="ShiftNet" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18" Foreground="{StaticResource AccentBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <TextBlock x:Name="ShiftDrawerText" Text="" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="7,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="اليوم" Style="{StaticResource SectionTitleText}"/>
+                        <TextBlock x:Name="DayCaption" Text="" Style="{StaticResource MutedText}" Margin="0,6,0,14"/>
+                        <UniformGrid Columns="2" Margin="-5,0,-5,0">
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="إجمالي المبيعات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="DayGross" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="عدد الطلبات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="DayOrders" Text="0" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="الخصومات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="DayDiscounts" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="الضريبة" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="DayTax" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="المرتجعات" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="DayReturns" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="5">
+                                <StackPanel>
+                                    <TextBlock Text="الصافي" Style="{StaticResource KpiLabelText}"/>
+                                    <TextBlock x:Name="DayNet" Text="0.00 ج.م" Style="{StaticResource KpiValueText}" FontSize="18" Foreground="{StaticResource AccentBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="المبيعات حسب طريقة الدفع" Style="{StaticResource SectionTitleText}" Margin="0,0,0,10"/>
+                    <DataGrid x:Name="MethodsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                              Height="200" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="طريقة الدفع" Binding="{Binding Method}" Width="2*"/>
+                            <DataGridTextColumn Header="عدد الفواتير" Binding="{Binding Count}" Width="1*"/>
+                            <DataGridTextColumn Header="الإجمالي" Binding="{Binding Amount}" Width="1.4*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="MethodsEmptyText" Text="لا توجد مبيعات مسجلة في هذا اليوم." Style="{StaticResource MutedText}"
+                               Visibility="Collapsed" Margin="0,10,0,0"/>
                 </StackPanel>
             </Border>
         </StackPanel>

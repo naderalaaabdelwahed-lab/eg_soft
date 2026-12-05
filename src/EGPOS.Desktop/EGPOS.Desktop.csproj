@@ -4,6 +4,11 @@
     <ProjectReference Include="..\EGPOS.Application\EGPOS.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- QR code on the printed receipt (MIT licence, no System.Drawing dependency) -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

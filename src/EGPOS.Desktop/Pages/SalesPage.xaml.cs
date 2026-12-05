@@ -68,6 +68,10 @@ public partial class SalesPage : Page
     private string _orderMode = "الصالة";
     private string _paymentMode = "نقدي";
     private decimal _taxRate;
+    private string _shopName = "EG SOFT";
+    private string _shopAddress = string.Empty;
+    private string _shopPhone = string.Empty;
+    private string _shopTaxNumber = string.Empty;
     private bool _shiftServiceReady = true;
     private Guid? _openShiftId;
     private string? _shiftMessage;
@@ -85,6 +89,7 @@ public partial class SalesPage : Page
         public string Type { get; init; } = string.Empty;
         public string Customer { get; init; } = string.Empty;
         public string Total { get; init; } = string.Empty;
+        public decimal TotalAmount { get; init; }
         public string Status { get; init; } = string.Empty;
         public decimal Discount { get; init; }
         public decimal Tax { get; init; }
@@ -389,7 +394,7 @@ public partial class SalesPage : Page
         var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, _discountAmount, _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList(), paymentKey, GetTotal(), true);
         try { var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders",payload); if(!response.IsSuccessStatusCode){MessageBox.Show("فشل حفظ الطلب في قاعدة البيانات. لم يتم تسجيله.","خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;} }
         catch(Exception ex){MessageBox.Show("فشل حفظ الطلب: "+ex.Message,"خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;}
-        var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,Tax=GetTax(),DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
+        var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", TotalAmount=GetTotal(), Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,Tax=GetTax(),DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
         await LoadDatabaseOrdersAsync(); var result=MessageBox.Show("تم حفظ الطلب في قاعدة البيانات. هل تريد طباعة الإيصال؟","تم تسجيل الطلب",MessageBoxButton.YesNo,MessageBoxImage.Question);if(result==MessageBoxResult.Yes)PrintReceipt(row);
         _cart.Clear();if(_selectedHallTable is not null)_tableCarts.Remove(_selectedHallTable.Id);_discountAmount=0;_deliveryFee=0;if(DeliveryFeeBox is not null)DeliveryFeeBox.Text="0";UpdateCart();await RefreshTablesCountAsync();BackToHall_Click(sender,e);
     }
@@ -407,7 +412,7 @@ public partial class SalesPage : Page
             if(saved is not null) foreach(var o in saved) {
                 var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
                 var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
-                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Tax=o.Tax,Payment=string.IsNullOrWhiteSpace(o.PaymentMethod)?"—":(o.PaymentMethod=="cash"?"نقدي":o.PaymentMethod=="card"?"فيزا":"محفظة"),OrderId=o.Id,ReturnStatus=o.ReturnStatus,Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",TotalAmount=o.Total,Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Tax=o.Tax,Payment=string.IsNullOrWhiteSpace(o.PaymentMethod)?"—":(o.PaymentMethod=="cash"?"نقدي":o.PaymentMethod=="card"?"فيزا":"محفظة"),OrderId=o.Id,ReturnStatus=o.ReturnStatus,Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
@@ -465,14 +470,62 @@ public partial class SalesPage : Page
 
     private void PrintReceipt(OrderListRow row)
     {
-        var dlg=new PrintDialog();
-        if(dlg.ShowDialog()!=true)return;
-        var receipt=new StackPanel{Width=260,FlowDirection=FlowDirection.RightToLeft};
-        receipt.Children.Add(new TextBlock{Text="EG SOFT",FontSize=22,FontWeight=FontWeights.Bold,HorizontalAlignment=HorizontalAlignment.Center});
-        receipt.Children.Add(new TextBlock{Text=$"{row.Number} | {row.CreatedAt}\n{row.Type} - {row.Customer}\n--------------------------------",TextWrapping=TextWrapping.Wrap});
-        foreach(var i in row.Items) receipt.Children.Add(new TextBlock{Text=$"{i.Name}\n{i.Quantity} × {i.Price:N2} = {(i.Quantity*i.Price):N2} ج.م"});
-        receipt.Children.Add(new TextBlock{Text=$"\nالخصم: {row.Discount:N2}\nرسوم التوصيل: {row.DeliveryFee:N2}\nالضريبة: {row.Tax:N2}\nالإجمالي: {row.Total}\nالدفع: {row.Payment}",FontWeight=FontWeights.Bold});
-        dlg.PrintVisual(receipt,"EG SOFT receipt");
+        var dlg = new PrintDialog();
+        if (dlg.ShowDialog() != true) return;
+
+        var receipt = new StackPanel { Width = 300, FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(6) };
+        var shop = string.IsNullOrWhiteSpace(_shopName) ? "EG SOFT" : _shopName;
+
+        receipt.Children.Add(new TextBlock { Text = shop, FontSize = 20, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center });
+        if (!string.IsNullOrWhiteSpace(_shopAddress))
+            receipt.Children.Add(new TextBlock { Text = _shopAddress, FontSize = 11, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        if (!string.IsNullOrWhiteSpace(_shopPhone))
+            receipt.Children.Add(new TextBlock { Text = "هاتف: " + _shopPhone, FontSize = 11, TextAlignment = TextAlignment.Center });
+        if (!string.IsNullOrWhiteSpace(_shopTaxNumber))
+            receipt.Children.Add(new TextBlock { Text = "الرقم الضريبي: " + _shopTaxNumber, FontSize = 11, TextAlignment = TextAlignment.Center });
+        receipt.Children.Add(new TextBlock { Text = "--------------------------------", FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) });
+
+        receipt.Children.Add(new TextBlock { Text = $"فاتورة {row.Number}\n{row.CreatedAt}\n{row.Type} - {row.Customer}", TextWrapping = TextWrapping.Wrap });
+        receipt.Children.Add(new TextBlock { Text = "--------------------------------", FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) });
+
+        foreach (var i in row.Items)
+            receipt.Children.Add(new TextBlock { Text = $"{i.Name}\n{i.Quantity} × {i.Price:N2} = {(i.Quantity * i.Price):N2} ج.م", FontSize = 12 });
+
+        receipt.Children.Add(new TextBlock { Text = "--------------------------------", FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) });
+        receipt.Children.Add(new TextBlock
+        {
+            Text = $"المجموع: {row.TotalAmount - row.Tax - row.DeliveryFee + row.Discount:N2} ج.م\n"
+                 + $"الخصم: {row.Discount:N2} ج.م\n"
+                 + $"رسوم التوصيل: {row.DeliveryFee:N2} ج.م\n"
+                 + $"الضريبة: {row.Tax:N2} ج.م\n"
+                 + $"الإجمالي: {row.TotalAmount:N2} ج.م\n"
+                 + $"طريقة الدفع: {row.Payment}",
+            FontSize = 12
+        });
+        if (!string.IsNullOrEmpty(row.ReturnStatus))
+            receipt.Children.Add(new TextBlock
+            {
+                Text = row.ReturnStatus == "full" ? "هذه الفاتورة مرتجعة بالكامل" : "هذه الفاتورة مرتجعة جزئيًا",
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+
+        var qr = ReceiptQr.Create(ReceiptQr.BuildPayload(shop, row.Number, row.CreatedAtLocal, row.TotalAmount, row.Tax, _shopTaxNumber));
+        if (qr is not null)
+        {
+            receipt.Children.Add(new System.Windows.Controls.Image
+            {
+                Source = qr,
+                Width = 110,
+                Height = 110,
+                Margin = new Thickness(0, 10, 0, 4),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            receipt.Children.Add(new TextBlock { Text = "امسح الكود لمراجعة الفاتورة", FontSize = 9.5, TextAlignment = TextAlignment.Center, Foreground = Brushes.Gray });
+        }
+
+        dlg.PrintVisual(receipt, shop + " receipt");
     }
 
     private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();
@@ -538,6 +591,48 @@ public partial class SalesPage : Page
         SaveSelectedTableCart();
         if (_orderMode == "الصالة" && _selectedHallTable is not null && _cart.Count > 0) QueueTableOrderSave();
         if (_orderMode == "الصالة" && !_hallOrderEntry && HallPreviewPanel is not null) RenderHallPreview();
+    }
+
+    // Autosave for the table cart. The cart of the selected table is pushed to the
+    // server shortly after it changes so a crash or a closed window does not lose the
+    // order that is being taken. Only the newest version is written; older ones are
+    // skipped while a save is already running.
+    private void QueueTableOrderSave()
+    {
+        if (_selectedHallTable is null || _cart.Count == 0) return;
+        _tableSaveVersion++;
+        if (_tableSaveWorkerRunning) return;
+        _tableSaveWorkerRunning = true;
+        _ = RunTableSaveWorkerAsync();
+    }
+
+    private async Task RunTableSaveWorkerAsync()
+    {
+        try
+        {
+            while (_lastTableSavedVersion != _tableSaveVersion)
+            {
+                var version = _tableSaveVersion;
+                var table = _selectedHallTable;
+                if (table is null) break;
+                var items = _cart.Select(i => new PosOrderItemRequest(i.ProductId, i.Quantity)).ToList();
+                if (items.Count == 0) { _lastTableSavedVersion = version; break; }
+                var payload = new PosOrderRequest("dine_in", table.Id, _discountAmount, 0, null, items, null, 0, false);
+                try
+                {
+                    using var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders", payload);
+                }
+                catch (Exception)
+                {
+                    // The cashier keeps working; the next change retries.
+                }
+                _lastTableSavedVersion = version;
+            }
+        }
+        finally
+        {
+            _tableSaveWorkerRunning = false;
+        }
     }
 
     private void SaveSelectedTableCart()
@@ -726,7 +821,14 @@ public partial class SalesPage : Page
         try
         {
             var settings = await ApiSession.GetFromJsonAsync<PosSettingsDto>("api/pos/settings");
-            if (settings is not null) _taxRate = settings.TaxRate;
+            if (settings is not null)
+            {
+                _taxRate = settings.TaxRate;
+                if (!string.IsNullOrWhiteSpace(settings.ShopName)) _shopName = settings.ShopName;
+                _shopAddress = settings.ShopAddress;
+                _shopPhone = settings.ShopPhone;
+                _shopTaxNumber = settings.ShopTaxNumber;
+            }
         }
         catch (Exception)
         {
