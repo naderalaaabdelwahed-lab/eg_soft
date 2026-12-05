@@ -16,15 +16,15 @@
         <Border Grid.Column="0" CornerRadius="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,1,0">
             <Border.Background>
                 <RadialGradientBrush GradientOrigin="0.82,0.22" Center="0.82,0.22" RadiusX="1.1" RadiusY="1.1">
-                    <GradientStop Color="#FF1C2A45" Offset="0"/>
-                    <GradientStop Color="#FF111926" Offset="0.45"/>
-                    <GradientStop Color="#FF0B0F14" Offset="0.78"/>
+                    <GradientStop Color="#FF1B3B31" Offset="0"/>
+                    <GradientStop Color="#FF16211E" Offset="0.45"/>
+                    <GradientStop Color="#FF14181B" Offset="0.78"/>
                 </RadialGradientBrush>
             </Border.Background>
             <Grid Margin="64,72">
                 <StackPanel VerticalAlignment="Center">
                     <Border Width="56" Height="56" CornerRadius="16" Background="{StaticResource AccentBrush}" HorizontalAlignment="Right">
-                        <TextBlock Text="EG" FontSize="20" FontWeight="Bold" Foreground="#FF0B0F14"
+                        <TextBlock Text="EG" FontSize="20" FontWeight="Bold" Foreground="#FF0C1512"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="EG SOFT" FontSize="40" FontWeight="Bold" Margin="0,26,0,0"/>

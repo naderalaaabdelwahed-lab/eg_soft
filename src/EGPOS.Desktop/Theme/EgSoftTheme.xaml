@@ -8,27 +8,27 @@
          ============================================================ -->
 
     <!-- ===================== Palette ===================== -->
-    <Color x:Key="BgColor">#FF0B0F14</Color>
-    <Color x:Key="SidebarColor">#FF0E141C</Color>
-    <Color x:Key="SurfaceColor">#FF121821</Color>
-    <Color x:Key="SurfaceAltColor">#FF17202B</Color>
-    <Color x:Key="SurfaceHoverColor">#FF1D2734</Color>
-    <Color x:Key="InputBgColor">#FF0F151D</Color>
-    <Color x:Key="BorderColor">#FF232D3B</Color>
-    <Color x:Key="BorderStrongColor">#FF33404F</Color>
-    <Color x:Key="TextPrimaryColor">#FFEDF2F8</Color>
-    <Color x:Key="TextSecondaryColor">#FF9DAABD</Color>
-    <Color x:Key="TextMutedColor">#FF6C7A8D</Color>
-    <Color x:Key="AccentColor">#FF6E8BFF</Color>
-    <Color x:Key="AccentHoverColor">#FF8AA1FF</Color>
-    <Color x:Key="AccentPressedColor">#FF5A78EE</Color>
-    <Color x:Key="AccentSoftColor">#FF1A2440</Color>
-    <Color x:Key="SuccessColor">#FF35D0A5</Color>
-    <Color x:Key="SuccessSoftColor">#FF12291F</Color>
+    <Color x:Key="BgColor">#FF14181B</Color>
+    <Color x:Key="SidebarColor">#FF1A1F23</Color>
+    <Color x:Key="SurfaceColor">#FF1E2429</Color>
+    <Color x:Key="SurfaceAltColor">#FF262D33</Color>
+    <Color x:Key="SurfaceHoverColor">#FF2B333A</Color>
+    <Color x:Key="InputBgColor">#FF191E22</Color>
+    <Color x:Key="BorderColor">#FF313A42</Color>
+    <Color x:Key="BorderStrongColor">#FF3E4A54</Color>
+    <Color x:Key="TextPrimaryColor">#FFF2F4F5</Color>
+    <Color x:Key="TextSecondaryColor">#FFB4BEC6</Color>
+    <Color x:Key="TextMutedColor">#FF8A959D</Color>
+    <Color x:Key="AccentColor">#FF34D399</Color>
+    <Color x:Key="AccentHoverColor">#FF4FE3AC</Color>
+    <Color x:Key="AccentPressedColor">#FF2BB985</Color>
+    <Color x:Key="AccentSoftColor">#FF123A2E</Color>
+    <Color x:Key="SuccessColor">#FF7EE2B8</Color>
+    <Color x:Key="SuccessSoftColor">#FF123A2E</Color>
     <Color x:Key="WarningColor">#FFF2B455</Color>
-    <Color x:Key="WarningSoftColor">#FF2A2317</Color>
-    <Color x:Key="DangerColor">#FFFF6B6B</Color>
-    <Color x:Key="DangerSoftColor">#FF2A1A1E</Color>
+    <Color x:Key="WarningSoftColor">#FF2E2718</Color>
+    <Color x:Key="DangerColor">#FFFF7A6B</Color>
+    <Color x:Key="DangerSoftColor">#FF2C1B1A</Color>
 
     <SolidColorBrush x:Key="AppBgBrush" Color="{StaticResource BgColor}"/>
     <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}"/>
@@ -177,22 +177,22 @@
 
     <Style x:Key="PillSuccess" TargetType="Border" BasedOn="{StaticResource Pill}">
         <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}"/>
-        <Setter Property="BorderBrush" Value="#FF1F4A3B"/>
+        <Setter Property="BorderBrush" Value="#FF1E5A47"/>
     </Style>
 
     <Style x:Key="PillWarning" TargetType="Border" BasedOn="{StaticResource Pill}">
         <Setter Property="Background" Value="{StaticResource WarningSoftBrush}"/>
-        <Setter Property="BorderBrush" Value="#FF4A3B1C"/>
+        <Setter Property="BorderBrush" Value="#FF4F4222"/>
     </Style>
 
     <Style x:Key="PillDanger" TargetType="Border" BasedOn="{StaticResource Pill}">
         <Setter Property="Background" Value="{StaticResource DangerSoftBrush}"/>
-        <Setter Property="BorderBrush" Value="#FF4A2428"/>
+        <Setter Property="BorderBrush" Value="#FF503029"/>
     </Style>
 
     <Style x:Key="PillAccent" TargetType="Border" BasedOn="{StaticResource Pill}">
         <Setter Property="Background" Value="{StaticResource AccentSoftBrush}"/>
-        <Setter Property="BorderBrush" Value="#FF2A3866"/>
+        <Setter Property="BorderBrush" Value="#FF1E5A47"/>
     </Style>
 
     <Style x:Key="PillSuccessText" TargetType="TextBlock">
@@ -240,7 +240,7 @@
 
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
         <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
-        <Setter Property="Foreground" Value="#FF0B0F14"/>
+        <Setter Property="Foreground" Value="#FF14181B"/>
         <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -328,7 +328,7 @@
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
         <Setter Property="Background" Value="{StaticResource DangerSoftBrush}"/>
         <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
-        <Setter Property="BorderBrush" Value="#FF4A2428"/>
+        <Setter Property="BorderBrush" Value="#FF503029"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -339,7 +339,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#FF3A2227"/>
+                            <Setter TargetName="Bd" Property="Background" Value="#FF38211F"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45"/>
@@ -351,9 +351,12 @@
     </Style>
 
     <Style x:Key="SuccessButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-        <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
-        <Setter Property="BorderBrush" Value="#FF1F4A3B"/>
+        <!-- Solid fill: on the dark surface a soft tint reads as a muted chip and
+             its fill is the same colour as the accent-soft pills, so the one
+             positive action loses its weight. Dark text on mint keeps it legible. -->
+        <Setter Property="Background" Value="{StaticResource SuccessBrush}"/>
+        <Setter Property="Foreground" Value="#FF0C1512"/>
+        <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -364,7 +367,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#FF17392C"/>
+                            <Setter TargetName="Bd" Property="Background" Value="#FF8FEBC8"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#FF63D6AC"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45"/>

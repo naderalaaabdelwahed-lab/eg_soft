@@ -25,7 +25,7 @@
                 <!-- Brand -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource AccentBrush}">
-                        <TextBlock Text="EG" FontSize="13" FontWeight="Bold" Foreground="#FF0B0F14"
+                        <TextBlock Text="EG" FontSize="13" FontWeight="Bold" Foreground="#FF0C1512"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">

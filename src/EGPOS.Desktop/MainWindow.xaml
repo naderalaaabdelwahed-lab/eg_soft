@@ -29,7 +29,7 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
-                        <TextBlock Text="EG" FontSize="15" FontWeight="Bold" Foreground="#FF0B0F14"
+                        <TextBlock Text="EG" FontSize="15" FontWeight="Bold" Foreground="#FF0C1512"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">

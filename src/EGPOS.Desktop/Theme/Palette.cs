@@ -12,22 +12,22 @@ public static class Palette
     public static Brush Get(string key, Color fallback)
         => Application.Current?.TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
 
-    public static Brush AppBg => Get("AppBgBrush", Color.FromRgb(0x0B, 0x0F, 0x14));
-    public static Brush Surface => Get("SurfaceBrush", Color.FromRgb(0x12, 0x18, 0x21));
-    public static Brush SurfaceAlt => Get("SurfaceAltBrush", Color.FromRgb(0x17, 0x20, 0x2B));
-    public static Brush SurfaceHover => Get("SurfaceHoverBrush", Color.FromRgb(0x1D, 0x27, 0x34));
-    public static Brush InputBg => Get("InputBgBrush", Color.FromRgb(0x0F, 0x15, 0x1D));
-    public static Brush BorderSoft => Get("BorderBrushSoft", Color.FromRgb(0x23, 0x2D, 0x3B));
-    public static Brush BorderStrong => Get("BorderBrushStrong", Color.FromRgb(0x33, 0x40, 0x4F));
-    public static Brush TextPrimary => Get("TextPrimaryBrush", Color.FromRgb(0xED, 0xF2, 0xF8));
-    public static Brush TextSecondary => Get("TextSecondaryBrush", Color.FromRgb(0x9D, 0xAA, 0xBD));
-    public static Brush TextMuted => Get("TextMutedBrush", Color.FromRgb(0x6C, 0x7A, 0x8D));
-    public static Brush Accent => Get("AccentBrush", Color.FromRgb(0x6E, 0x8B, 0xFF));
-    public static Brush AccentSoft => Get("AccentSoftBrush", Color.FromRgb(0x1A, 0x24, 0x40));
-    public static Brush Success => Get("SuccessBrush", Color.FromRgb(0x35, 0xD0, 0xA5));
-    public static Brush SuccessSoft => Get("SuccessSoftBrush", Color.FromRgb(0x12, 0x29, 0x1F));
+    public static Brush AppBg => Get("AppBgBrush", Color.FromRgb(0x14, 0x18, 0x1B));
+    public static Brush Surface => Get("SurfaceBrush", Color.FromRgb(0x1E, 0x24, 0x29));
+    public static Brush SurfaceAlt => Get("SurfaceAltBrush", Color.FromRgb(0x26, 0x2D, 0x33));
+    public static Brush SurfaceHover => Get("SurfaceHoverBrush", Color.FromRgb(0x2B, 0x33, 0x3A));
+    public static Brush InputBg => Get("InputBgBrush", Color.FromRgb(0x19, 0x1E, 0x22));
+    public static Brush BorderSoft => Get("BorderBrushSoft", Color.FromRgb(0x31, 0x3A, 0x42));
+    public static Brush BorderStrong => Get("BorderBrushStrong", Color.FromRgb(0x3E, 0x4A, 0x54));
+    public static Brush TextPrimary => Get("TextPrimaryBrush", Color.FromRgb(0xF2, 0xF4, 0xF5));
+    public static Brush TextSecondary => Get("TextSecondaryBrush", Color.FromRgb(0xB4, 0xBE, 0xC6));
+    public static Brush TextMuted => Get("TextMutedBrush", Color.FromRgb(0x8A, 0x95, 0x9D));
+    public static Brush Accent => Get("AccentBrush", Color.FromRgb(0x34, 0xD3, 0x99));
+    public static Brush AccentSoft => Get("AccentSoftBrush", Color.FromRgb(0x12, 0x3A, 0x2E));
+    public static Brush Success => Get("SuccessBrush", Color.FromRgb(0x7E, 0xE2, 0xB8));
+    public static Brush SuccessSoft => Get("SuccessSoftBrush", Color.FromRgb(0x12, 0x3A, 0x2E));
     public static Brush Warning => Get("WarningBrush", Color.FromRgb(0xF2, 0xB4, 0x55));
-    public static Brush WarningSoft => Get("WarningSoftBrush", Color.FromRgb(0x2A, 0x23, 0x17));
-    public static Brush Danger => Get("DangerBrush", Color.FromRgb(0xFF, 0x6B, 0x6B));
-    public static Brush DangerSoft => Get("DangerSoftBrush", Color.FromRgb(0x2A, 0x1A, 0x1E));
+    public static Brush WarningSoft => Get("WarningSoftBrush", Color.FromRgb(0x2E, 0x27, 0x18));
+    public static Brush Danger => Get("DangerBrush", Color.FromRgb(0xFF, 0x7A, 0x6B));
+    public static Brush DangerSoft => Get("DangerSoftBrush", Color.FromRgb(0x2C, 0x1B, 0x1A));
 }
