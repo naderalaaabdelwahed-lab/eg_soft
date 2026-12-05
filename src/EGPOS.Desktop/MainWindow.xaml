@@ -1,69 +1,232 @@
 <Window x:Class="EGPOS.Desktop.MainWindow"
- xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="EG SOFT - نظام إدارة نقاط البيع" Height="900" Width="1440" MinHeight="720" MinWidth="1120"
- WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="#F3F5F9" FlowDirection="RightToLeft" FontFamily="Segoe UI">
- <Window.Resources>
-  <Style x:Key="NavButton" TargetType="Button">
-   <Setter Property="Height" Value="43"/><Setter Property="Margin" Value="0,0,0,5"/>
-   <Setter Property="Padding" Value="15,0"/><Setter Property="HorizontalContentAlignment" Value="Right"/>
-   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#DCE5F3"/>
-   <Setter Property="BorderThickness" Value="0"/><Setter Property="FontSize" Value="13"/>
-   <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-    </Border>
-    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#29436B"/></Trigger></ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
-  </Style>
- </Window.Resources>
- <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="250"/><ColumnDefinition x:Name="ContentColumn" Width="*"/></Grid.ColumnDefinitions>
-  <Border x:Name="MainSidebar" Grid.Column="0" Background="#17243B">
-   <DockPanel LastChildFill="True">
-    <StackPanel DockPanel.Dock="Top" Margin="20,25,20,20">
-     <TextBlock Text="EG SOFT" FontSize="27" FontWeight="Bold" Foreground="White"/>
-     <TextBlock Text="نظام إدارة نقاط البيع" FontSize="12" Foreground="#AAB8D0" Margin="0,5,0,0"/>
-    </StackPanel>
-    <Border DockPanel.Dock="Bottom" BorderBrush="#34445F" BorderThickness="0,1,0,0" Padding="16" Margin="12,0">
-     <StackPanel>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <Ellipse x:Name="ConnectionStatusDot" Width="9" Height="9" Fill="#D97706" Margin="0,0,8,0"/>
-       <TextBlock x:Name="ConnectionStatusText" Text="جاري فحص الاتصال..." Foreground="#DCE5F3" FontSize="11"/>
-      </StackPanel>
-      <Button Content="تسجيل الخروج" Click="Logout_Click" Height="34" Margin="0,14,0,0"
-              Background="#263A59" Foreground="#DCE5F3" BorderThickness="0"
-              FontSize="11" Cursor="Hand"/>
-      <TextBlock Text="EG SOFT © 2026" Foreground="#8292AD" FontSize="10" Margin="0,12,0,0"/>
-     </StackPanel>
-    </Border>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-     <StackPanel Margin="12,0,12,12">
-      <TextBlock Text="الرئيسية" Foreground="#8292AD" FontSize="11" Margin="12,0,0,9"/>
-      <Button Style="{StaticResource NavButton}" Content="لوحة التحكم" Click="Dashboard_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="الكاشير والمبيعات" Click="Sales_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="الطاولات والصالة" Click="Tables_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="شاشة المطبخ" Click="Kitchen_Click"/>
-      <TextBlock Text="إدارة الأصناف والمخزون" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
-      <Button Style="{StaticResource NavButton}" Content="إدارة المنيو" Click="MenuManagement_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="المنتجات" Click="Products_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="الوصفات والتصنيع" Click="Recipes_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="وحدات القياس" Click="Units_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="المخزون" Click="Inventory_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="المشتريات والموردين" Click="Purchases_Click"/>
-      <TextBlock Text="الحسابات والعملاء" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
-      <Button Style="{StaticResource NavButton}" Content="الفواتير" Click="Invoices_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="الموردين" Click="Customers_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="المصروفات" Click="Expenses_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="الخزينة والورديات" Click="CashManagement_Click"/>
-      <TextBlock Text="التقارير والإعدادات" Foreground="#8292AD" FontSize="11" Margin="12,15,0,9"/>
-      <Button Style="{StaticResource NavButton}" Content="التقارير" Click="Reports_Click"/>
-      <Button Style="{StaticResource NavButton}" Content="الإعدادات" Click="Settings_Click"/>
-     </StackPanel>
-    </ScrollViewer>
-   </DockPanel>
-  </Border>
-  <Frame Grid.Column="1" x:Name="MainFrame" NavigationUIVisibility="Hidden" Background="Transparent" Margin="22"/>
- </Grid>
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EG SOFT — نظام إدارة نقاط البيع"
+        Height="900" Width="1440" MinHeight="720" MinWidth="1120"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized"
+        Background="{StaticResource AppBgBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource AppFont}"
+        FlowDirection="RightToLeft"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="272"/>
+            <ColumnDefinition x:Name="ContentColumn" Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== Sidebar ===================== -->
+        <Border x:Name="MainSidebar" Grid.Column="0" Background="{StaticResource SidebarBrush}"
+                BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1,0,0,0">
+            <DockPanel LastChildFill="True">
+
+                <!-- Brand -->
+                <Grid DockPanel.Dock="Top" Margin="20,24,20,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                        <TextBlock Text="EG" FontSize="15" FontWeight="Bold" Foreground="#FF0C1512"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="EG SOFT" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <TextBlock Text="نظام إدارة المطعم" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Footer: connection + logout -->
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="16,14">
+                    <StackPanel>
+                        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrushSoft}"
+                                BorderThickness="1" CornerRadius="10" Padding="10,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="ConnectionStatusDot" Width="8" Height="8" Fill="{StaticResource WarningBrush}"
+                                         VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="ConnectionStatusText" Text="جاري فحص الاتصال..." FontSize="11"
+                                           Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Border>
+                        <Button Click="Logout_Click" Margin="0,10,0,0" Height="36"
+                                Style="{StaticResource GhostButton}" HorizontalContentAlignment="Right" Padding="10,0">
+                            <Button.Content>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource IconPath}" Width="15" Height="15"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                          Data="M14,4.5 H5.5 V19.5 H14 M10,12 H20.5 M17.5,8.5 L21,12 L17.5,15.5"/>
+                                    <TextBlock Text="تسجيل الخروج" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button.Content>
+                        </Button>
+                        <TextBlock Text="EG SOFT © 2026" FontSize="10" Foreground="{StaticResource TextMutedBrush}" Margin="2,12,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Navigation -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
+                    <StackPanel>
+                        <TextBlock Text="الرئيسية" Style="{StaticResource NavSectionText}"/>
+
+                        <Button Style="{StaticResource NavButton}" Click="Dashboard_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M3.5,3.5 H10 V10 H3.5 Z M14,3.5 H20.5 V10 H14 Z M3.5,14 H10 V20.5 H3.5 Z M14,14 H20.5 V20.5 H14 Z"/>
+                                <TextBlock Grid.Column="1" Text="لوحة التحكم" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Sales_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M6,3 H18 V21 L15.5,19.2 L13,21 L10.5,19.2 L8,21 L6,19.5 Z M9,8 H15 M9,12 H15"/>
+                                <TextBlock Grid.Column="1" Text="الكاشير والمبيعات" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Tables_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M3,9 H21 M6.5,9 V20 M17.5,9 V20 M12,9 V14"/>
+                                <TextBlock Grid.Column="1" Text="الطاولات والصالة" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Kitchen_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M7,17 H17 V20.5 H7 Z M7,17 C4,15 5.5,10.5 9,11 C9,7 15,7 15,11 C18.5,10.5 20,15 17,17"/>
+                                <TextBlock Grid.Column="1" Text="شاشة المطبخ" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <TextBlock Text="الأصناف والمخزون" Style="{StaticResource NavSectionText}"/>
+
+                        <Button Style="{StaticResource NavButton}" Click="MenuManagement_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M9,7 H20 M9,12 H20 M9,17 H20 M4.4,7 H4.5 M4.4,12 H4.5 M4.4,17 H4.5"/>
+                                <TextBlock Grid.Column="1" Text="إدارة المنيو" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Products_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M12,3.2 L20,7.2 V16.8 L12,20.8 L4,16.8 V7.2 Z M4,7.2 L12,11.2 L20,7.2 M12,11.2 V20.8"/>
+                                <TextBlock Grid.Column="1" Text="المنتجات" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Recipes_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M12,3.5 L21,8 L12,12.5 L3,8 Z M3,12.5 L12,17 L21,12.5 M3,16.5 L12,21 L21,16.5"/>
+                                <TextBlock Grid.Column="1" Text="الوصفات والتصنيع" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Units_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M3.5,9 H20.5 V15 H3.5 Z M7.5,9 V12 M11.5,9 V12 M15.5,9 V12 M19,9 V12"/>
+                                <TextBlock Grid.Column="1" Text="وحدات القياس" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Inventory_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M4,4 H20 M4,12 H20 M4,20 H20 M8,4 V12 M16,12 V20"/>
+                                <TextBlock Grid.Column="1" Text="المخزون" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Purchases_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M3,4.5 H6.5 L9.5,15 H18 L21,7 H7 M9.5,19.5 A1.4,1.4 0 1,0 12.3,19.5 A1.4,1.4 0 1,0 9.5,19.5 M16.5,19.5 A1.4,1.4 0 1,0 19.3,19.5 A1.4,1.4 0 1,0 16.5,19.5"/>
+                                <TextBlock Grid.Column="1" Text="المشتريات والموردين" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <TextBlock Text="الحسابات" Style="{StaticResource NavSectionText}"/>
+
+                        <Button Style="{StaticResource NavButton}" Click="Invoices_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M6.5,3 H14 L18,7 V21 H6.5 Z M14,3 V7 H18 M9.5,12 H15 M9.5,16 H13"/>
+                                <TextBlock Grid.Column="1" Text="الفواتير" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Customers_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M8,8 A4,4 0 1,0 16,8 A4,4 0 1,0 8,8 M4.5,20.5 C4.5,16 8,14 12,14 C16,14 19.5,16 19.5,20.5"/>
+                                <TextBlock Grid.Column="1" Text="الموردين" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Expenses_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M12,3.5 A8.5,8.5 0 1,0 12,20.5 A8.5,8.5 0 1,0 12,3.5 M9.5,9.5 H14 A2,2 0 0 1 14,13.5 H10 A2,2 0 0 0 10,17.5 H14.5"/>
+                                <TextBlock Grid.Column="1" Text="المصروفات" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="CashManagement_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M3.5,7.5 H19 A2,2 0 0 1 21,9.5 V18 A2,2 0 0 1 19,20 H5.5 A2,2 0 0 1 3.5,18 Z M3.5,7.5 V6 A2,2 0 0 1 5.5,4 H16 M17,13.5 H17.6"/>
+                                <TextBlock Grid.Column="1" Text="الخزينة والورديات" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <TextBlock Text="التقارير والإعدادات" Style="{StaticResource NavSectionText}"/>
+
+                        <Button Style="{StaticResource NavButton}" Click="Reports_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M4.5,20 V13 M9.5,20 V7 M14.5,20 V10 M19.5,20 V15"/>
+                                <TextBlock Grid.Column="1" Text="التقارير" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" Click="Settings_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource IconPath}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                      Data="M4,7.5 H20 M4,16.5 H20 M9,7.5 A2,2 0 1,0 13,7.5 A2,2 0 1,0 9,7.5 M15,16.5 A2,2 0 1,0 19,16.5 A2,2 0 1,0 15,16.5"/>
+                                <TextBlock Grid.Column="1" Text="الإعدادات" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- ===================== Content ===================== -->
+        <Frame Grid.Column="1" x:Name="MainFrame" NavigationUIVisibility="Hidden"
+               Background="{StaticResource AppBgBrush}" Margin="26,22,26,22"/>
+    </Grid>
 </Window>

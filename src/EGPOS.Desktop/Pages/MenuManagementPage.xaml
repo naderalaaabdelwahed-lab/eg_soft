@@ -1,9 +1,187 @@
-<Page x:Class="EGPOS.Desktop.Pages.MenuManagementPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FlowDirection="RightToLeft" Background="Transparent" FontFamily="Segoe UI">
-<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
-<TextBlock Text="إدارة المنيو" FontSize="26" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="إدارة محطات التحضير والأقسام والأصناف" Foreground="#68758B" Margin="0,5,0,14"/>
-<Border Background="#EAF0FF" CornerRadius="10" Padding="12" Margin="0,0,0,12"><TextBlock Text="تسلسل المنيو: محطة التحضير ← القسم ← الصنف. نفس المنيو تُستخدم في الصالة والتيك أواي والدليفري." Foreground="#2457C5" TextWrapping="Wrap"/></Border>
-<TabControl x:Name="MenuTabs">
-<TabItem Header="محطات التحضير"><StackPanel Margin="12"><WrapPanel><Button Content="+ محطة جديدة" Click="NewStation_Click" Padding="14,8" Background="#2457C5" Foreground="White"/><Button Content="حفظ" Click="SaveStation_Click" Margin="6,0" Padding="14,8"/><Button Content="تعطيل" Click="DeleteStation_Click" Padding="14,8"/><Button Content="تحديث" Click="Refresh_Click" Padding="14,8" Margin="6,0"/></WrapPanel><Border Background="White" BorderBrush="#E7EBF2" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,10"><StackPanel><TextBlock Text="اسم المحطة" Foreground="#68758B"/><TextBox x:Name="StationNameBox" Padding="8" Margin="0,4,0,8"/><TextBlock Text="نوع / وصف مختصر (اختياري)" Foreground="#68758B"/><TextBox x:Name="StationTypeBox" Padding="8" Margin="0,4,0,8"/><TextBlock Text="الترتيب" Foreground="#68758B"/><TextBox x:Name="StationSortBox" Text="0" Padding="8" Margin="0,4,0,8"/></StackPanel></Border><DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="40" MinHeight="220" SelectionChanged="StationsGrid_SelectionChanged"><DataGrid.Columns><DataGridTextColumn Header="المحطة" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="*"/><DataGridTextColumn Header="الترتيب" Binding="{Binding SortOrder}" Width="80"/></DataGrid.Columns></DataGrid></StackPanel></TabItem>
-<TabItem Header="الأقسام"><StackPanel Margin="12"><WrapPanel><Button Content="+ قسم جديد" Click="NewCategory_Click" Padding="14,8" Background="#2457C5" Foreground="White"/><Button Content="حفظ" Click="SaveCategory_Click" Margin="6,0" Padding="14,8"/><Button Content="تعطيل" Click="DeleteCategory_Click" Padding="14,8"/><Button Content="تحديث" Click="Refresh_Click" Padding="14,8" Margin="6,0"/></WrapPanel><Border Background="White" BorderBrush="#E7EBF2" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,10"><StackPanel><TextBlock Text="اسم القسم" Foreground="#68758B"/><TextBox x:Name="CategoryName" Padding="8" Margin="0,4,0,8"/><TextBlock Text="محطة التحضير التابعة للقسم" Foreground="#68758B"/><ComboBox x:Name="CategoryStationCombo" DisplayMemberPath="Name" Padding="8" Margin="0,4,0,8"/><TextBlock Text="وصف" Foreground="#68758B"/><TextBox x:Name="CategoryDescription" Padding="8" Margin="0,4,0,8"/><TextBlock Text="الترتيب" Foreground="#68758B"/><TextBox x:Name="CategorySortBox" Text="0" Padding="8" Margin="0,4,0,8"/></StackPanel></Border><DataGrid x:Name="CategoriesGrid" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="40" MinHeight="220" SelectionChanged="CategoriesGrid_SelectionChanged"><DataGrid.Columns><DataGridTextColumn Header="القسم" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="محطة التحضير" Binding="{Binding StationName}" Width="*"/><DataGridTextColumn Header="الترتيب" Binding="{Binding SortOrder}" Width="80"/><DataGridCheckBoxColumn Header="نشط" Binding="{Binding IsActive}" Width="70"/></DataGrid.Columns></DataGrid></StackPanel></TabItem>
-<TabItem Header="الأصناف"><StackPanel Margin="12"><WrapPanel><Button Content="+ صنف جديد" Click="NewProduct_Click" Padding="14,8" Background="#2457C5" Foreground="White"/><Button Content="حفظ" Click="SaveProduct_Click" Margin="6,0" Padding="14,8"/><Button Content="تعطيل" Click="DeleteProduct_Click" Padding="14,8"/><Button Content="تحديث" Click="Refresh_Click" Padding="14,8" Margin="6,0"/></WrapPanel><Border Background="White" BorderBrush="#E7EBF2" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,10"><StackPanel><TextBlock Text="اسم الصنف" Foreground="#68758B"/><TextBox x:Name="ProductNameBox" Padding="8" Margin="0,4,0,8"/><TextBlock Text="القسم" Foreground="#68758B"/><ComboBox x:Name="ProductCategoryCombo" DisplayMemberPath="Name" Padding="8" Margin="0,4,0,8"/><TextBlock Text="كود / SKU (اختياري)" Foreground="#68758B"/><TextBox x:Name="ProductSkuBox" Padding="8" Margin="0,4,0,8"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="سعر البيع" Foreground="#68758B"/><TextBox x:Name="ProductPriceBox" Text="0" Padding="8" Margin="0,4,8,8"/></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="التكلفة" Foreground="#68758B"/><TextBox x:Name="ProductCostBox" Text="0" Padding="8" Margin="8,4,0,8"/></StackPanel></Grid><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="الضريبة %" Foreground="#68758B"/><TextBox x:Name="ProductTaxBox" Text="0" Padding="8" Margin="0,4,8,8"/></StackPanel><CheckBox x:Name="ProductTrackStockCheck" Grid.Column="1" Content="متابعة المخزون" IsChecked="True" VerticalAlignment="Center" Margin="8"/></Grid></StackPanel></Border><DataGrid x:Name="ProductsGrid" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="40" MinHeight="220" SelectionChanged="ProductsGrid_SelectionChanged"><DataGrid.Columns><DataGridTextColumn Header="الصنف" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="القسم" Binding="{Binding CategoryName}" Width="*"/><DataGridTextColumn Header="السعر" Binding="{Binding SalePrice}" Width="100"/><DataGridCheckBoxColumn Header="متاح" Binding="{Binding IsAvailable}" Width="70"/></DataGrid.Columns></DataGrid></StackPanel></TabItem>
-</TabControl></StackPanel></ScrollViewer></Page>
+<Page x:Class="EGPOS.Desktop.Pages.MenuManagementPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="إدارة المنيو"
+      FlowDirection="RightToLeft"
+      Background="Transparent"
+      Foreground="{StaticResource TextPrimaryBrush}"
+      FontFamily="{StaticResource AppFont}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="إدارة المنيو" Style="{StaticResource PageTitleText}"/>
+                <TextBlock Text="تسلسل المنيو: محطة التحضير ← القسم ← الصنف. نفس المنيو تُستخدم في الصالة والتيك أواي والدليفري."
+                           Style="{StaticResource PageSubtitleText}"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="تحديث" Style="{StaticResource SecondaryButton}" Height="38"
+                    Padding="18,0" VerticalAlignment="Center" Click="Refresh_Click"/>
+        </Grid>
+
+        <TabControl x:Name="MenuTabs" Grid.Row="1">
+
+            <!-- ===== Stations ===== -->
+            <TabItem Header="محطات التحضير">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,14,0">
+                        <StackPanel>
+                            <TextBlock Text="بيانات المحطة" Style="{StaticResource SectionTitleText}" Margin="0,0,0,16"/>
+                            <TextBlock Text="اسم المحطة" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="StationNameBox" Tag="مثال: المطبخ الساخن" Margin="0,0,0,12"/>
+                            <TextBlock Text="نوع / وصف مختصر (اختياري)" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="StationTypeBox" Tag="مثال: hot" Margin="0,0,0,12"/>
+                            <TextBlock Text="الترتيب" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="StationSortBox" Text="0" Margin="0,0,0,18"/>
+                            <Button Content="حفظ المحطة" Style="{StaticResource PrimaryButton}" Click="SaveStation_Click"/>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="محطة جديدة" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Click="NewStation_Click"/>
+                                <Button Grid.Column="1" Content="تعطيل" Style="{StaticResource DangerButton}" Margin="4,0,0,0" Click="DeleteStation_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Padding="16">
+                        <DataGrid x:Name="StationsGrid" MinHeight="240" SelectionChanged="StationsGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="المحطة" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="*"/>
+                                <DataGridTextColumn Header="الترتيب" Binding="{Binding SortOrder}" Width="90"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ===== Categories ===== -->
+            <TabItem Header="الأقسام">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,14,0">
+                        <StackPanel>
+                            <TextBlock Text="بيانات القسم" Style="{StaticResource SectionTitleText}" Margin="0,0,0,16"/>
+                            <TextBlock Text="اسم القسم" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="CategoryName" Tag="مثال: مشويات" Margin="0,0,0,12"/>
+                            <TextBlock Text="محطة التحضير التابعة للقسم" Style="{StaticResource LabelText}"/>
+                            <ComboBox x:Name="CategoryStationCombo" DisplayMemberPath="Name" Margin="0,0,0,12"/>
+                            <TextBlock Text="وصف" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="CategoryDescription" Tag="وصف مختصر" Margin="0,0,0,12"/>
+                            <TextBlock Text="الترتيب" Style="{StaticResource LabelText}"/>
+                            <TextBox x:Name="CategorySortBox" Text="0" Margin="0,0,0,18"/>
+                            <Button Content="حفظ القسم" Style="{StaticResource PrimaryButton}" Click="SaveCategory_Click"/>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="قسم جديد" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Click="NewCategory_Click"/>
+                                <Button Grid.Column="1" Content="تعطيل" Style="{StaticResource DangerButton}" Margin="4,0,0,0" Click="DeleteCategory_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Padding="16">
+                        <DataGrid x:Name="CategoriesGrid" MinHeight="240" SelectionChanged="CategoriesGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="القسم" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="محطة التحضير" Binding="{Binding StationName}" Width="*"/>
+                                <DataGridTextColumn Header="الترتيب" Binding="{Binding SortOrder}" Width="90"/>
+                                <DataGridCheckBoxColumn Header="نشط" Binding="{Binding IsActive}" Width="80"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ===== Products ===== -->
+            <TabItem Header="الأصناف">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,14,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="بيانات الصنف" Style="{StaticResource SectionTitleText}" Margin="0,0,0,16"/>
+                                <TextBlock Text="اسم الصنف" Style="{StaticResource LabelText}"/>
+                                <TextBox x:Name="ProductNameBox" Tag="مثال: كفتة مشوية" Margin="0,0,0,12"/>
+                                <TextBlock Text="القسم" Style="{StaticResource LabelText}"/>
+                                <ComboBox x:Name="ProductCategoryCombo" DisplayMemberPath="Name" Margin="0,0,0,12"/>
+                                <TextBlock Text="كود / SKU (اختياري)" Style="{StaticResource LabelText}"/>
+                                <TextBox x:Name="ProductSkuBox" Tag="SKU-000" Margin="0,0,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="سعر البيع" Style="{StaticResource LabelText}"/>
+                                        <TextBox x:Name="ProductPriceBox" Text="0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock Text="التكلفة" Style="{StaticResource LabelText}"/>
+                                        <TextBox x:Name="ProductCostBox" Text="0"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="الضريبة %" Style="{StaticResource LabelText}"/>
+                                        <TextBox x:Name="ProductTaxBox" Text="0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ProductTrackStockCheck" Grid.Column="1" Content="متابعة المخزون"
+                                              IsChecked="True" VerticalAlignment="Bottom" Margin="6,0,0,10"/>
+                                </Grid>
+                                <Button Content="حفظ الصنف" Style="{StaticResource PrimaryButton}" Margin="0,16,0,0" Click="SaveProduct_Click"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="صنف جديد" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Click="NewProduct_Click"/>
+                                    <Button Grid.Column="1" Content="تعطيل" Style="{StaticResource DangerButton}" Margin="4,0,0,0" Click="DeleteProduct_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Padding="16">
+                        <DataGrid x:Name="ProductsGrid" MinHeight="240" SelectionChanged="ProductsGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="الصنف" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="القسم" Binding="{Binding CategoryName}" Width="*"/>
+                                <DataGridTextColumn Header="السعر" Binding="{Binding SalePrice}" Width="110"/>
+                                <DataGridCheckBoxColumn Header="متاح" Binding="{Binding IsAvailable}" Width="80"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Page>

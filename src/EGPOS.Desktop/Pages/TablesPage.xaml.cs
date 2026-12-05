@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using EGPOS.Desktop.Theme;
 
 namespace EGPOS.Desktop.Pages;
 
@@ -56,7 +57,7 @@ public partial class TablesPage : Page
         TablesGrid.Children.Add(new TextBlock
         {
             Text = message,
-            Foreground = new SolidColorBrush(Color.FromRgb(195, 68, 68)),
+            Foreground = Palette.Danger,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(16),
             VerticalAlignment = VerticalAlignment.Center
@@ -81,7 +82,7 @@ public partial class TablesPage : Page
             TablesGrid.Children.Add(new TextBlock
             {
                 Text = "لا توجد طاولات نشطة في الفرع المحدد.",
-                Foreground = new SolidColorBrush(Color.FromRgb(123, 135, 155)),
+                Foreground = Palette.TextMuted,
                 Margin = new Thickness(16),
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -97,12 +98,12 @@ public partial class TablesPage : Page
                 "reserved" => "محجوزة",
                 _ => table.Status
             };
-            var statusColor = table.Status switch
+            var statusBrush = table.Status switch
             {
-                "available" => Color.FromRgb(22, 163, 106),
-                "occupied" => Color.FromRgb(217, 119, 6),
-                "reserved" => Color.FromRgb(36, 87, 197),
-                _ => Color.FromRgb(123, 135, 155)
+                "available" => Palette.Success,
+                "occupied" => Palette.Warning,
+                "reserved" => Palette.Accent,
+                _ => Palette.TextMuted
             };
 
             var content = new StackPanel
@@ -115,21 +116,21 @@ public partial class TablesPage : Page
                 Text = $"طاولة {table.TableNumber}",
                 FontSize = 15,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 59)),
+                Foreground = Palette.TextPrimary,
                 HorizontalAlignment = HorizontalAlignment.Center
             });
             content.Children.Add(new TextBlock
             {
                 Text = statusText,
                 FontSize = 11,
-                Foreground = new SolidColorBrush(statusColor),
+                Foreground = statusBrush,
                 Margin = new Thickness(0, 6, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center
             });
 
             var card = new Button
             {
-                Style = (Style)FindResource("TableCard"),
+                Style = (Style)FindResource("TableTile"),
                 Content = content,
                 Tag = table
             };
