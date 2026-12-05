@@ -106,11 +106,25 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0">
+                    <!-- Shift state: the cashier cannot record a sale without an open shift -->
+                    <Border x:Name="ShiftBanner" Grid.Row="0" Visibility="Collapsed" Margin="0,0,0,12"
+                            Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="12">
+                        <StackPanel>
+                            <TextBlock x:Name="ShiftBannerText" Text="لا توجد وردية مفتوحة." TextWrapping="Wrap"
+                                       Foreground="{StaticResource WarningBrush}" FontSize="12"/>
+                            <Button x:Name="ShiftBannerButton" Content="فتح وردية" Height="32" Margin="0,8,0,0"
+                                    HorizontalAlignment="Right" Padding="14,0" Style="{StaticResource GhostButton}"
+                                    Click="ShiftBanner_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -124,7 +138,7 @@
                                 Padding="12,0" VerticalAlignment="Center" Click="ClearOrder_Click"/>
                     </Grid>
 
-                    <ScrollViewer Grid.Row="1" Margin="0,14,0,14" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="2" Margin="0,14,0,14" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="CartPanel">
                             <TextBlock x:Name="EmptyCartText" Text="السلة فارغة — اختار منتجات من المنيو"
                                        Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center"
@@ -132,7 +146,7 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <StackPanel Grid.Row="2">
+                    <StackPanel Grid.Row="3">
                         <Separator/>
 
                         <Grid Margin="0,0,0,8">
@@ -145,6 +159,8 @@
                         </Grid>
 
                         <TextBlock x:Name="DeliveryFeeText" Text="رسوم التوصيل: 0.00 ج.م"
+                                   Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,6"/>
+                        <TextBlock x:Name="TaxLineText" Text="الضريبة (0%): 0.00 ج.م"
                                    Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,10"/>
 
                         <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}"
