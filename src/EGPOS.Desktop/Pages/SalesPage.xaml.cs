@@ -74,6 +74,8 @@ public partial class SalesPage : Page
     private int _nextOrderNumber = 1;
     private Guid? _editingOrderId;
     private string? _editingOrderNumber;
+    private bool _remoteOrderEntry;
+    private OrderListRow? _selectedRemoteOrder;
     private int _tableSaveVersion;
     private bool _tableSaveWorkerRunning;
     private int _lastTableSavedVersion;
@@ -201,6 +203,8 @@ public partial class SalesPage : Page
             ResetOrderEditing();
         }
         _orderMode = mode;
+        _remoteOrderEntry = false;
+        _selectedRemoteOrder = null;
         _hallOrderEntry = false;
         if (mode != "الصالة") _selectedHallTable = null;
         UpdateOrderMode();
@@ -216,16 +220,25 @@ public partial class SalesPage : Page
             button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(82, 96, 120));
         }
 
-        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = (_orderMode == "الدليفري" || _orderMode == "التيك أواي") ? Visibility.Visible : Visibility.Collapsed;
-        if (DeliveryFeeBox is not null) DeliveryFeeBox.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
-        if (DeliveryAddressBox is not null) DeliveryAddressBox.Visibility = _orderMode == "الدليفري" ? Visibility.Visible : Visibility.Collapsed;
+        bool remoteMode = _orderMode is "التيك أواي" or "الدليفري";
+        bool remoteOverview = remoteMode && !_remoteOrderEntry;
+        if (DeliveryDetailsPanel is not null) DeliveryDetailsPanel.Visibility = remoteMode && _remoteOrderEntry ? Visibility.Visible : Visibility.Collapsed;
+        if (DeliveryFeeBox is not null) DeliveryFeeBox.Visibility = _orderMode == "الدليفري" && _remoteOrderEntry ? Visibility.Visible : Visibility.Collapsed;
+        if (DeliveryAddressBox is not null) DeliveryAddressBox.Visibility = _orderMode == "الدليفري" && _remoteOrderEntry ? Visibility.Visible : Visibility.Collapsed;
+        if (BackToRemoteOrdersButton is not null) BackToRemoteOrdersButton.Visibility = remoteMode && _remoteOrderEntry ? Visibility.Visible : Visibility.Collapsed;
         bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
         HallWorkspace.Visibility = hallOverview ? Visibility.Visible : Visibility.Collapsed;
-        PosWorkspace.Visibility = (_orderMode == "الكل" || _orderMode == "المبيعات" || hallOverview) ? Visibility.Collapsed : Visibility.Visible;
+        RemoteOrdersWorkspace.Visibility = remoteOverview ? Visibility.Visible : Visibility.Collapsed;
+        PosWorkspace.Visibility = remoteOverview || _orderMode == "الكل" || _orderMode == "المبيعات" || hallOverview ? Visibility.Collapsed : Visibility.Visible;
         AllOrdersWorkspace.Visibility = _orderMode == "الكل" ? Visibility.Visible : Visibility.Collapsed;
         SalesWorkspace.Visibility = _orderMode == "المبيعات" ? Visibility.Visible : Visibility.Collapsed;
+        if (remoteOverview)
+        {
+            RemoteOrdersTitle.Text = _orderMode == "الدليفري" ? "طلبات الدليفري" : "طلبات التيك أواي";
+            RenderRemoteOrders();
+        }
         if (_orderMode == "الصالة") { if (hallOverview) RenderHallTables(); else OrderModeText.Text = $"طلب صالة — طاولة {_selectedHallTable?.TableNumber ?? "—"}"; }
-        if (_orderMode == "الكل") _ = LoadDatabaseOrdersAsync();
+        if (_orderMode == "الكل" || remoteOverview) _ = LoadDatabaseOrdersAsync();
         if (_orderMode == "المبيعات") _ = LoadSalesSummaryAsync();
     }
 
@@ -549,10 +562,140 @@ public partial class SalesPage : Page
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
+            RenderRemoteOrders();
             UpdateOpenTablesAmount();
             if(_orderMode=="الصالة"&&!_hallOrderEntry)RenderHallTables();
         } catch(Exception ex) { MessageBox.Show("تعذر تحميل الطلبات من قاعدة البيانات: "+ex.Message); }
     }
+    private void RenderRemoteOrders()
+    {
+        if (RemoteOrderCardsPanel is null) return;
+        RemoteOrderCardsPanel.Children.Clear();
+        var search = RemoteOrdersSearchBox?.Text?.Trim() ?? string.Empty;
+        var rows = _orders.Where(o => o.Type == _orderMode &&
+            (search.Length == 0 || o.Number.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+             o.Customer.Contains(search, StringComparison.CurrentCultureIgnoreCase)))
+            .OrderByDescending(o => o.CreatedAtLocal).ToList();
+
+        foreach (var row in rows)
+        {
+            var isSelected = _selectedRemoteOrder?.OrderId == row.OrderId;
+            var content = new StackPanel { Width = 145, HorizontalAlignment = HorizontalAlignment.Center };
+            content.Children.Add(new TextBlock { Text = row.Number, FontSize = 17, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(23, 43, 92)), HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = RemoteStatusLabel(row.Status), FontSize = 11, Foreground = row.Status == "cancelled" ? Brushes.Firebrick : new SolidColorBrush(Color.FromRgb(22, 134, 83)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 7, 0, 3) });
+            content.Children.Add(new TextBlock { Text = row.TimeText, FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(120, 133, 155)), HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = row.Total, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(23, 43, 92)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 7, 0, 0) });
+            var card = new Button
+            {
+                Content = content, Tag = row, Width = 165, MinHeight = 118, Margin = new Thickness(5), Padding = new Thickness(9),
+                Background = new SolidColorBrush(isSelected ? Color.FromRgb(232, 240, 255) : Colors.White),
+                BorderBrush = new SolidColorBrush(isSelected ? Color.FromRgb(36, 87, 197) : Color.FromRgb(224, 231, 242)),
+                BorderThickness = new Thickness(isSelected ? 2 : 1), Cursor = Cursors.Hand
+            };
+            card.Click += RemoteOrderCard_Click;
+            RemoteOrderCardsPanel.Children.Add(card);
+        }
+
+        if (_selectedRemoteOrder is not null && rows.All(o => o.OrderId != _selectedRemoteOrder.OrderId))
+            _selectedRemoteOrder = null;
+        if (_selectedRemoteOrder is null)
+        {
+            RemoteSelectedOrderTitle.Text = "تفاصيل الطلب";
+            RemoteSelectedOrderMeta.Text = "اختر طلبًا من الكروت بالأعلى لعرض التفاصيل";
+            RemoteSelectedOrderStatus.Text = "—";
+            RemoteOrderItemsGrid.ItemsSource = null;
+            RemoteOrderNumberText.Text = RemoteOrderDateText.Text = RemoteOrderCustomerText.Text = "—";
+            RemoteOrderSubtotalText.Text = RemoteOrderDiscountText.Text = RemoteOrderDeliveryText.Text = RemoteOrderTotalText.Text = "—";
+            return;
+        }
+
+        var selected = _selectedRemoteOrder;
+        RemoteSelectedOrderTitle.Text = $"تفاصيل الطلب {selected.Number}";
+        RemoteSelectedOrderMeta.Text = $"{selected.Type} • {selected.Customer}";
+        RemoteSelectedOrderStatus.Text = RemoteStatusLabel(selected.Status);
+        RemoteOrderNumberText.Text = selected.Number;
+        RemoteOrderDateText.Text = $"{selected.DateText} - {selected.TimeText}";
+        RemoteOrderCustomerText.Text = selected.Customer;
+        RemoteOrderSubtotalText.Text = selected.Subtotal;
+        RemoteOrderDiscountText.Text = selected.DiscountText;
+        RemoteOrderDeliveryText.Text = selected.DeliveryFee.ToString("N2") + " ج.م";
+        RemoteOrderTotalText.Text = selected.Total;
+        RemoteOrderItemsGrid.ItemsSource = selected.Items.Select((item, index) => new
+        {
+            Index = index + 1, item.Name, item.Quantity,
+            Price = item.Price.ToString("N2") + " ج.م",
+            Total = (item.Price * item.Quantity).ToString("N2") + " ج.م",
+            Note = string.IsNullOrWhiteSpace(item.Note) ? "—" : item.Note
+        }).ToList();
+    }
+
+    private static string RemoteStatusLabel(string status) => status switch
+    {
+        "completed" => "مكتمل", "cancelled" => "ملغي", "open" => "مفتوح",
+        "ready" => "جاهز", "preparing" => "قيد التحضير", "sent" => "مرسل",
+        "held" => "معلق", _ => status
+    };
+
+    private void RemoteOrderCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: OrderListRow row })
+        {
+            _selectedRemoteOrder = row;
+            RenderRemoteOrders();
+        }
+    }
+
+    private void RemoteOrdersSearch_TextChanged(object sender, TextChangedEventArgs e) => RenderRemoteOrders();
+
+    private void NewRemoteOrder_Click(object sender, RoutedEventArgs e)
+    {
+        _editingOrderId = null;
+        _editingOrderNumber = null;
+        _selectedRemoteOrder = null;
+        _remoteOrderEntry = true;
+        _cart.Clear();
+        _discountAmount = 0;
+        _discountInputValue = 0;
+        _deliveryFee = 0;
+        if (DeliveryCustomerBox is not null) DeliveryCustomerBox.Clear();
+        if (DeliveryPhoneBox is not null) DeliveryPhoneBox.Clear();
+        if (DeliveryAddressBox is not null) DeliveryAddressBox.Clear();
+        if (DeliveryFeeBox is not null) DeliveryFeeBox.Text = "0";
+        CheckoutButton.Content = "تسجيل الطلب";
+        OrderNumberText.Text = $"#{_nextOrderNumber:0000}";
+        UpdateOrderMode();
+        UpdateCart();
+    }
+
+    private void BackToRemoteOrders_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cart.Count > 0)
+        {
+            var answer = MessageBox.Show("هل تريد الرجوع لقائمة الطلبات؟ سيتم تجاهل التعديلات غير المحفوظة.", "تأكيد الرجوع", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+        ResetOrderEditing();
+        _remoteOrderEntry = false;
+        UpdateOrderMode();
+        _ = LoadDatabaseOrdersAsync();
+    }
+
+    private void RemoteEditOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedRemoteOrder is not null) OpenOrderForEditing(_selectedRemoteOrder);
+    }
+
+    private void RemotePrintOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedRemoteOrder is not null) PrintReceipt(_selectedRemoteOrder);
+    }
+
+    private void RemoteClearSelection_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedRemoteOrder = null;
+        RenderRemoteOrders();
+    }
+
     private void RefreshOrdersView()
     {
         if (OrdersGrid is null || OrdersSearchBox is null) return;
@@ -628,6 +771,7 @@ public partial class SalesPage : Page
             _orderMode = row.Type == "دليفري" ? "الدليفري" : "التيك أواي";
         }
 
+        _remoteOrderEntry = row.Type is "تيك أواي" or "دليفري";
         UpdateOrderMode();
         OrderNumberText.Text = row.Number;
         CheckoutButton.Content = "حفظ التعديلات";
