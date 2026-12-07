@@ -73,7 +73,13 @@
      <StackPanel Grid.Row="2">
       <Separator Margin="0,6,0,12"/>
       <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="عدد الأصناف" Foreground="#758197"/><TextBlock x:Name="ItemsCountText" Grid.Column="1" Text="0" FontWeight="SemiBold"/></Grid>
-      <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="الإجمالي" FontSize="17" FontWeight="Bold"/><TextBlock x:Name="TotalText" Grid.Column="1" Text="0.00 ج.م" FontSize="20" FontWeight="Bold" Foreground="#2457C5"/></Grid>
+      <Grid Margin="0,0,0,7"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="إجمالي الطلب" Foreground="#758197"/><TextBlock x:Name="SubtotalText" Grid.Column="1" Text="0.00 ج.م" FontWeight="SemiBold"/></Grid>
+      <Grid Margin="0,0,0,7"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="قيمة الخصم" Foreground="#758197"/><TextBlock x:Name="DiscountValueText" Grid.Column="1" Text="0.00 ج.م" FontWeight="SemiBold"/></Grid>
+      <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="المبلغ بعد الخصم" FontSize="17" FontWeight="Bold"/><TextBlock x:Name="NetTotalText" Grid.Column="1" Text="0.00 ج.م" FontSize="20" FontWeight="Bold" Foreground="#2457C5"/></Grid>
+      <TextBlock Text="قيمة الخصم" FontSize="11" Foreground="#758197" Margin="0,6,0,4"/>
+      <TextBox x:Name="DiscountTextBox" Text="0" Height="36" Padding="9" VerticalContentAlignment="Center" TextChanged="Discount_TextChanged"/>
+      <TextBlock Text="المبلغ المدفوع من العميل (اتركه فارغًا لتسجيل صافي الفاتورة)" FontSize="11" Foreground="#758197" Margin="0,8,0,4" TextWrapping="Wrap"/>
+      <TextBox x:Name="PaidAmountTextBox" Height="36" Padding="9" VerticalContentAlignment="Center" GotFocus="PaidAmount_GotFocus"/>
       <TextBlock Text="طريقة الدفع" FontSize="11" Foreground="#758197" Margin="0,8,0,6"/>
       <UniformGrid Columns="3"><Button x:Name="CashButton" Content="نقدي" Tag="نقدي" Click="Payment_Click" Padding="9" Margin="2" Background="#EAF0FF" Foreground="#2457C5" BorderThickness="0"/><Button Content="فيزا" Tag="فيزا" Click="Payment_Click" Padding="9" Margin="2"/><Button Content="محفظة" Tag="محفظة" Click="Payment_Click" Padding="9" Margin="2"/></UniformGrid>
       <Button Content="إتمام البيع" Click="Checkout_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Padding="13" Margin="0,12,0,0"/>
@@ -93,7 +99,12 @@
       <DatePicker x:Name="OrdersFromDate" Grid.Column="3" Margin="6,0" Height="40" SelectedDateChanged="OrdersDate_Changed"/>
      </Grid>
      <DataGrid x:Name="OrdersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">
-      <DataGrid.Columns><DataGridTextColumn Header="رقم الطلب" Binding="{Binding Number}" Width="*"/><DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="*"/><DataGridTextColumn Header="العميل / الطاولة" Binding="{Binding Customer}" Width="2*"/><DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width="*"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="*"/><DataGridTextColumn Header="التاريخ" Binding="{Binding CreatedAt}" Width="2*"/></DataGrid.Columns>
+      <DataGrid.Columns><DataGridTextColumn Header="رقم الطلب" Binding="{Binding Number}" Width="*"/><DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="*"/><DataGridTextColumn Header="العميل / الطاولة" Binding="{Binding Customer}" Width="2*"/><DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width="*"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="*"/><DataGridTextColumn Header="التاريخ" Binding="{Binding CreatedAt}" Width="2*"/>
+       <DataGridTemplateColumn Header="إجراءات" Width="2*"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal">
+        <Button Content="إعادة طباعة الشيك" Tag="{Binding Id}" Click="PrintHallBill_Click" Padding="7,5" Margin="2" Background="#EAF0FF" Foreground="#2457C5" BorderThickness="0"/>
+        <Button Content="فتح وإضافة أصناف" Tag="{Binding Id}" Click="ReopenOrder_Click" Padding="7,5" Margin="2" Background="#EAF7F0" Foreground="#168653" BorderThickness="0"/>
+       </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+      </DataGrid.Columns>
      </DataGrid>
     </Grid>
    </Border>
