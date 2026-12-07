@@ -23,7 +23,7 @@ public partial class SalesPage : Page
 
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
     private sealed record PosOrderItemRequest(Guid ProductId, int Quantity, string? Note = null);
-    private sealed class DbOrderDto { public Guid Id {get;set;} public Guid? TableId {get;set;} public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public decimal Discount {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
+    private sealed class DbOrderDto { public Guid Id {get;set;} public Guid? TableId {get;set;} public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public decimal Subtotal {get;set;} public decimal Discount {get;set;} public decimal ReceivedAmount {get;set;} public decimal ChangeAmount {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
     private sealed class DbOrderItemDto { public string Name {get;set;}=""; public decimal Quantity {get;set;} public decimal Price {get;set;} public string? Note {get;set;} }
     private sealed class SalesSummaryDto { public decimal Total {get;set;} public long Orders {get;set;} public decimal DeliveryFees {get;set;} public long Cancelled {get;set;} }
 
@@ -85,6 +85,15 @@ public partial class SalesPage : Page
         public string Customer { get; init; } = string.Empty;
         public string Total { get; init; } = string.Empty;
         public decimal TotalAmount { get; init; }
+        public decimal SubtotalAmount { get; init; }
+        public decimal ReceivedAmount { get; init; }
+        public decimal ChangeAmount { get; init; }
+        public string Subtotal { get; init; } = string.Empty;
+        public string DiscountText { get; init; } = string.Empty;
+        public string ReceivedText { get; init; } = string.Empty;
+        public string ChangeText { get; init; } = string.Empty;
+        public string DateText { get; init; } = string.Empty;
+        public string TimeText { get; init; } = string.Empty;
         public string Status { get; init; } = string.Empty;
         public decimal Discount { get; init; }
         public decimal DeliveryFee { get; init; }
@@ -454,7 +463,7 @@ public partial class SalesPage : Page
             if(saved is not null) foreach(var o in saved) {
                 var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
                 var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
-                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",TotalAmount=o.Total,Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price,i.Note)).ToList() });
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",TotalAmount=o.Total,SubtotalAmount=o.Subtotal,ReceivedAmount=o.ReceivedAmount,ChangeAmount=o.ChangeAmount,Subtotal=o.Subtotal.ToString("N2")+" ج.م",DiscountText=o.Discount.ToString("N2")+" ج.م",ReceivedText=o.ReceivedAmount.ToString("N2")+" ج.م",ChangeText=o.ChangeAmount.ToString("N2")+" ج.م",DateText=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy"),TimeText=o.CreatedAt.ToLocalTime().ToString("hh:mm tt"),Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price,i.Note)).ToList() });
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
