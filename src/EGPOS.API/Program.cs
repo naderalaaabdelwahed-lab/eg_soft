@@ -627,7 +627,6 @@ app.MapPut("/api/pos/orders/{id:guid}", async (Guid id, PosOrderInput input, Htt
     Guid? tableId;
     string orderType;
     string status;
-    string? existingNotes;
     await using (var read = new NpgsqlCommand("""
         SELECT o.table_id, o.order_type, o.status, o.notes
         FROM public.orders o
@@ -643,7 +642,6 @@ app.MapPut("/api/pos/orders/{id:guid}", async (Guid id, PosOrderInput input, Htt
         tableId = reader.IsDBNull(0) ? null : reader.GetGuid(0);
         orderType = reader.GetString(1);
         status = reader.GetString(2);
-        existingNotes = reader.IsDBNull(3) ? null : reader.GetString(3);
     }
 
     if (status == "cancelled")
@@ -681,10 +679,12 @@ app.MapPut("/api/pos/orders/{id:guid}", async (Guid id, PosOrderInput input, Htt
     foreach (var item in input.Items)
     {
         await using var productCommand = new NpgsqlCommand("""
-            SELECT id, name, prep_station_id, sale_price
-            FROM public.products
-            WHERE id=@product AND organization_id=@org AND is_available
+            SELECT p.id, p.name, p.prep_station_id,
+                   COALESCE((SELECT oi.unit_price FROM public.order_items oi WHERE oi.order_id=@order AND oi.product_id=p.id LIMIT 1), p.sale_price)
+            FROM public.products p
+            WHERE p.id=@product AND p.organization_id=@org AND p.is_available
             """, connection, transaction);
+        productCommand.Parameters.AddWithValue("order", id);
         productCommand.Parameters.AddWithValue("product", item.ProductId);
         productCommand.Parameters.AddWithValue("org", context.OrganizationId);
         await using var productReader = await productCommand.ExecuteReaderAsync(ct);
