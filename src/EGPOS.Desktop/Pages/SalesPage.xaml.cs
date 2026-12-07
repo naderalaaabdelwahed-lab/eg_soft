@@ -800,7 +800,7 @@ public partial class SalesPage : Page
         return button;
     }
 
-    private TableSummaryDto? SelectHallTableDialog(string title, string instruction, IEnumerable<TableSummaryDto> sourceTables)
+    private TableSummaryDto? SelectHallTableDialog(string title, string instruction, IEnumerable<TableSummaryDto> sourceTables, Func<TableSummaryDto, bool>? canSelect = null)
     {
         var tables = sourceTables.ToList();
         if (tables.Count == 0) return null;
@@ -811,10 +811,13 @@ public partial class SalesPage : Page
         foreach (var table in tables)
         {
             var active = GetActiveOrderForTable(table) is not null;
+            var selectable = canSelect?.Invoke(table) ?? true;
             var statusText = active ? "مشغولة" : table.Status == "reserved" ? "محجوزة" : "متاحة";
-            var background = active
-                ? Color.FromRgb(255, 231, 233)
-                : table.Status == "reserved" ? Color.FromRgb(255, 246, 218) : Color.FromRgb(225, 244, 231);
+            var background = !selectable
+                ? Color.FromRgb(241, 243, 246)
+                : active
+                    ? Color.FromRgb(255, 231, 233)
+                    : table.Status == "reserved" ? Color.FromRgb(255, 246, 218) : Color.FromRgb(225, 244, 231);
             var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             content.Children.Add(new TextBlock { Text = "♧", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center });
             content.Children.Add(new TextBlock { Text = $"طاولة {table.TableNumber}", FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
@@ -827,13 +830,16 @@ public partial class SalesPage : Page
                 Padding = new Thickness(10),
                 MinHeight = 118,
                 Background = new SolidColorBrush(background),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                BorderBrush = new SolidColorBrush(selectable ? Color.FromRgb(203, 213, 225) : Color.FromRgb(226, 232, 240)),
                 BorderThickness = new Thickness(1),
-                Cursor = System.Windows.Input.Cursors.Hand,
+                Cursor = selectable ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.No,
+                IsEnabled = selectable,
+                Opacity = selectable ? 1.0 : 0.72,
                 FontWeight = FontWeights.Normal
             };
             card.Click += (_, _) =>
             {
+                if (!selectable) return;
                 selected = table;
                 foreach (var entry in cards)
                     entry.Button.BorderThickness = new Thickness(1);
@@ -1184,9 +1190,13 @@ public partial class SalesPage : Page
         if (action == "merge")
         {
             var targetOrder = GetActiveOrderForTable(_selectedHallTable);
-            var sources = _diningTables.Where(t => t.Id != _selectedHallTable.Id && GetActiveOrderForTable(t) is not null).ToList();
-            if (targetOrder?.OrderId is null || sources.Count == 0) { MessageBox.Show("الدمج يتطلب طلبًا مفتوحًا على الطاولة الحالية والطاولة الأخرى."); return; }
-            var source = SelectHallTableDialog("دمج الطاولات", "اختار الطاولة المشغولة التي سيتم دمج طلبها في الطاولة الحالية", sources);
+            if (targetOrder?.OrderId is null) { MessageBox.Show("لا يمكن الدمج إلا إذا كان على الطاولة الحالية طلب مفتوح."); return; }
+            var mergeTables = _diningTables.Where(t => t.Id != _selectedHallTable.Id).ToList();
+            var source = SelectHallTableDialog(
+                "دمج الطاولات",
+                "كل الطاولات ظاهرة. الطاولات المشغولة بلونها الطبيعي هي المتاحة للدمج، أما الطاولات غير المؤهلة فتظهر باهتة ولا يمكن اختيارها.",
+                mergeTables,
+                table => GetActiveOrderForTable(table) is not null);
             if (source is not null)
             {
                 if (!ShowHallConfirmation("تأكيد دمج الطاولات",
