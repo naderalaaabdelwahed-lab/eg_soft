@@ -89,7 +89,7 @@ public partial class SalesPage : Page
         public decimal Discount { get; init; }
         public decimal DeliveryFee { get; init; }
         public string Payment { get; init; } = string.Empty;
-        public List<(string Name,int Quantity,decimal Price)> Items { get; init; } = [];
+        public List<(string Name,int Quantity,decimal Price,string? Note)> Items { get; init; } = [];
         public string CreatedAt { get; init; } = string.Empty;
         public DateTime CreatedAtLocal { get; init; }
     }
@@ -454,7 +454,7 @@ public partial class SalesPage : Page
             if(saved is not null) foreach(var o in saved) {
                 var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
                 var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
-                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",TotalAmount=o.Total,Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",TotalAmount=o.Total,Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price,i.Note)).ToList() });
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
