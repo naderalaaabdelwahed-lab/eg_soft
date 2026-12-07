@@ -47,7 +47,7 @@
    <Border Grid.Column="1" Background="White" CornerRadius="13" Padding="15" Margin="0,0,8,0" BorderBrush="#E5E9F0" BorderThickness="1">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <Grid Grid.Row="0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
-      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="اختار الأصناف لإضافتها للطلب" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/><TextBlock x:Name="MenuStatusText" Text="جارٍ تحميل المنيو..." FontSize="10" Foreground="#8792A5" Margin="0,5,0,0"/></StackPanel>
+      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="اختار الأصناف لإضافتها للطلب" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/><TextBlock x:Name="MenuStatusText" Text="جارٍ تحميل المنيو..." FontSize="10" Foreground="#8792A5" Margin="0,5,0,0"/><CheckBox x:Name="SeparateCartLinesCheck" Content="سجل منفصل" IsThreeState="False" Margin="0,7,0,0" Foreground="#2457C5" FontWeight="SemiBold" ToolTip="كل ضغطة على الصنف تضيف سطرًا مستقلًا للتعليق عليه بشكل منفصل"/></StackPanel>
       <TextBox x:Name="SearchBox" Grid.Column="1" Height="38" Padding="10" FontSize="12" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged" ToolTip="بحث باسم المنتج"/>
      </Grid>
      <WrapPanel x:Name="CategoryPanel" Grid.Row="1" Margin="0,14,0,10"/>
