@@ -84,6 +84,7 @@ public partial class SalesPage : Page
         public string Type { get; init; } = string.Empty;
         public string Customer { get; init; } = string.Empty;
         public string Total { get; init; } = string.Empty;
+        public decimal TotalAmount { get; init; }
         public string Status { get; init; } = string.Empty;
         public decimal Discount { get; init; }
         public decimal DeliveryFee { get; init; }
@@ -111,8 +112,47 @@ public partial class SalesPage : Page
         NavigationService?.Navigate(new DashboardPage());
     }
 
-    private async void RefreshTablesTotal_Click(object sender, RoutedEventArgs e) =>
-        await RefreshTablesCountAsync();
+    private async void RefreshTablesTotal_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button)
+        {
+            button.IsEnabled = false;
+            button.Content = "جارٍ التحديث...";
+        }
+        try
+        {
+            // Refresh saved orders first, then refresh table status and redraw the hall.
+            await LoadDatabaseOrdersAsync();
+            await RefreshTablesCountAsync();
+            UpdateOpenTablesAmount();
+            if (_orderMode == "الصالة" && !_hallOrderEntry)
+                RenderHallTables();
+        }
+        finally
+        {
+            if (sender is Button button)
+            {
+                button.IsEnabled = true;
+                button.Content = "تحديث البيانات";
+            }
+        }
+    }
+
+    private void UpdateOpenTablesAmount()
+    {
+        var activeStatuses = new[] { "open", "held", "sent", "preparing", "ready" };
+        var activeTableIds = _diningTables.Select(t => t.Id).ToHashSet();
+        var total = _orders
+            .Where(o => o.Type == "صالة" &&
+                        o.TableId.HasValue &&
+                        activeTableIds.Contains(o.TableId.Value) &&
+                        activeStatuses.Contains(o.Status, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(o => o.OrderId ?? Guid.Empty)
+            .Sum(group => group.First().TotalAmount);
+
+        if (OpenTablesAmountText is not null)
+            OpenTablesAmountText.Text = $"{total:N2} ج.م";
+    }
 
     private async Task RefreshTablesCountAsync()
     {
@@ -123,6 +163,7 @@ public partial class SalesPage : Page
             if (tables is not null) _diningTables.AddRange(tables);
             TablesTotalText.Text = _diningTables.Count.ToString();
             TablesRefreshText.Text = $"آخر تحديث: {DateTime.Now:hh:mm tt}";
+            UpdateOpenTablesAmount();
             if (HallWorkspace is not null && _orderMode == "الصالة" && !_hallOrderEntry) RenderHallTables();
         }
         catch (HttpRequestException)
@@ -412,10 +453,11 @@ public partial class SalesPage : Page
             if(saved is not null) foreach(var o in saved) {
                 var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
                 var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
-                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",TotalAmount=o.Total,Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
+            UpdateOpenTablesAmount();
             if(_orderMode=="الصالة"&&!_hallOrderEntry)RenderHallTables();
         } catch(Exception ex) { MessageBox.Show("تعذر تحميل الطلبات من قاعدة البيانات: "+ex.Message); }
     }
