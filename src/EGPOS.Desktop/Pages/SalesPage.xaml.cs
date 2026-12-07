@@ -130,10 +130,10 @@ public partial class SalesPage : Page
         }
         finally
         {
-            if (sender is Button button)
+            if (sender is Button refreshButton)
             {
-                button.IsEnabled = true;
-                button.Content = "تحديث البيانات";
+                refreshButton.IsEnabled = true;
+                refreshButton.Content = "تحديث البيانات";
             }
         }
     }
