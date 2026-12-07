@@ -52,7 +52,6 @@ public partial class SalesPage : Page
     public SalesPage()
     {
         InitializeComponent();
-        OrdersGrid.ItemsSource = _orders;
         SalesFromDate.SelectedDate = DateTime.Today;
         SalesToDate.SelectedDate = DateTime.Today;
         UpdateOrderMode();
@@ -322,7 +321,6 @@ public partial class SalesPage : Page
             CartPanel.Children.Add(new Separator());
         }
         ItemsCountText.Text = _cart.Sum(x => x.Quantity).ToString();
-        TotalText.Text = $"{Math.Max(0, GetTotal() - GetDiscount()):N2} ج.م";
         SubtotalText.Text = $"{GetTotal():N2} ج.م";
         DiscountValueText.Text = $"{GetDiscount():N2} ج.م";
         NetTotalText.Text = $"{Math.Max(0, GetTotal() - GetDiscount()):N2} ج.م";
