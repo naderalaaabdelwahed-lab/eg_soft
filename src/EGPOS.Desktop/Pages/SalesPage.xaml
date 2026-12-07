@@ -136,7 +136,19 @@
       <DatePicker x:Name="OrdersFromDate" Grid.Column="3" Margin="6,0" Height="40" SelectedDateChanged="OrdersDate_Changed"/>
      </Grid>
      <DataGrid x:Name="OrdersGrid" Grid.Row="2" MouseDoubleClick="OrdersGrid_DoubleClick" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">
-      <DataGrid.Columns><DataGridTextColumn Header="رقم الطلب" Binding="{Binding Number}" Width="*"/><DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="*"/><DataGridTextColumn Header="العميل / الطاولة" Binding="{Binding Customer}" Width="2*"/><DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width="*"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="*"/><DataGridTextColumn Header="التاريخ" Binding="{Binding CreatedAt}" Width="2*"/></DataGrid.Columns>
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="رقم الطلب" Binding="{Binding Number}" Width="95"/>
+       <DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="95"/>
+       <DataGridTextColumn Header="العميل / الطاولة" Binding="{Binding Customer}" Width="150"/>
+       <DataGridTextColumn Header="قبل الخصم" Binding="{Binding Subtotal}" Width="110"/>
+       <DataGridTextColumn Header="الخصم" Binding="{Binding DiscountText}" Width="100"/>
+       <DataGridTextColumn Header="الإجمالي النهائي" Binding="{Binding Total}" Width="115"/>
+       <DataGridTextColumn Header="المبلغ المستلم" Binding="{Binding ReceivedText}" Width="115"/>
+       <DataGridTextColumn Header="الباقي" Binding="{Binding ChangeText}" Width="95"/>
+       <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/>
+       <DataGridTextColumn Header="التاريخ" Binding="{Binding DateText}" Width="105"/>
+       <DataGridTextColumn Header="الوقت" Binding="{Binding TimeText}" Width="95"/>
+      </DataGrid.Columns>
      </DataGrid>
     </Grid>
    </Border>
