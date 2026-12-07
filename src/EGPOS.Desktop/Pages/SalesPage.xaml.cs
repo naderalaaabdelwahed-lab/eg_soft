@@ -534,7 +534,10 @@ public partial class SalesPage : Page
     private void SaveSelectedTableCart()
     {
         if (_orderMode == "الصالة" && _selectedHallTable is not null)
-            _tableCarts[_selectedHallTable.Id] = _cart.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }).ToList();
+        {
+            if (_cart.Count == 0) _tableCarts.Remove(_selectedHallTable.Id);
+            else _tableCarts[_selectedHallTable.Id] = _cart.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }).ToList();
+        }
     }
 
     private void QueueTableOrderSave()
@@ -623,7 +626,7 @@ public partial class SalesPage : Page
         SaveSelectedTableCart();
         _selectedHallTable = table;
         _cart.Clear();
-        if (_tableCarts.TryGetValue(table.Id, out var saved))
+        if (_tableCarts.TryGetValue(table.Id, out var saved) && saved.Count > 0)
             _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
         else _cart.AddRange(GetSavedHallOrderCart(table));
         RenderHallTables();
@@ -649,7 +652,7 @@ public partial class SalesPage : Page
         _hallOrderEntry = true;
         _orderMode = "الصالة";
         _cart.Clear();
-        if (_tableCarts.TryGetValue(_selectedHallTable!.Id, out var saved))
+        if (_tableCarts.TryGetValue(_selectedHallTable!.Id, out var saved) && saved.Count > 0)
             _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
         else _cart.AddRange(GetSavedHallOrderCart(_selectedHallTable));
         UpdateCart();
@@ -663,7 +666,8 @@ public partial class SalesPage : Page
         HallOrderTitle.Text = _selectedHallTable is null ? "طلب الطاولة" : $"طلب الطاولة رقم {_selectedHallTable.TableNumber}";
         HallOrderHint.Text = _selectedHallTable is null ? "اختار طاولة لعرض الطلب" : $"المنطقة: {_selectedHallTable.AreaName} — السعة: {_selectedHallTable.Capacity}";
         HallPreviewPanel.Children.Clear();
-        List<CartItem> items = _selectedHallTable is null ? new List<CartItem>() : _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) ? cart : GetSavedHallOrderCart(_selectedHallTable);
+        List<CartItem> items = _selectedHallTable is null ? new List<CartItem>() :
+            _tableCarts.TryGetValue(_selectedHallTable.Id, out var cart) && cart.Count > 0 ? cart : GetSavedHallOrderCart(_selectedHallTable);
         if (items.Count == 0)
         {
             HallPreviewPanel.Children.Add(new TextBlock { Text = "لا يوجد طلب محلي على هذه الطاولة. ضغطتان على الطاولة لبدء الطلب.", Foreground = new SolidColorBrush(Color.FromRgb(135,146,165)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12,25,12,25), TextWrapping = TextWrapping.Wrap });
