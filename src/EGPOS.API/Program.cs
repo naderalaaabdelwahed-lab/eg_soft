@@ -584,14 +584,17 @@ app.MapGet("/api/pos/orders", async (HttpRequest request,IHttpClientFactory clie
     await using var command=new NpgsqlCommand("""
       SELECT o.id,o.table_id,o.order_number,o.order_type,o.status,o.notes,o.subtotal,o.discount_amount,o.total_amount,o.opened_at,
              COALESCE(t.table_number,''),COALESCE(o.total_amount-o.subtotal+o.discount_amount,0),
-             COALESCE((SELECT jsonb_agg(jsonb_build_object('name',oi.product_name_snapshot,'quantity',oi.quantity,'price',oi.unit_price,'note',oi.notes)) FROM public.order_items oi WHERE oi.order_id=o.id),'[]'::jsonb)::text
+             COALESCE((SELECT jsonb_agg(jsonb_build_object('name',oi.product_name_snapshot,'quantity',oi.quantity,'price',oi.unit_price,'note',oi.notes)) FROM public.order_items oi WHERE oi.order_id=o.id),'[]'::jsonb)::text,
+             COALESCE((SELECT SUM(p.amount) FROM public.pos_payments p WHERE p.order_id=o.id),0),
+             COALESCE((SELECT SUM(p.received_amount) FROM public.pos_payments p WHERE p.order_id=o.id),0),
+             COALESCE((SELECT SUM(p.change_amount) FROM public.pos_payments p WHERE p.order_id=o.id),0)
       FROM public.orders o LEFT JOIN public.dining_tables t ON t.id=o.table_id
       WHERE o.organization_id=@org AND o.branch_id=@branch
       ORDER BY o.opened_at DESC LIMIT 500
     """,connection);
     command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);
     var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);
-    while(await reader.ReadAsync(ct))rows.Add(new {id=reader.GetGuid(0),tableId=reader.IsDBNull(1)?(Guid?)null:reader.GetGuid(1),number=reader.GetInt64(2),orderType=reader.GetString(3),status=reader.GetString(4),notes=reader.IsDBNull(5)?null:reader.GetString(5),subtotal=reader.GetDecimal(6),discount=reader.GetDecimal(7),total=reader.GetDecimal(8),createdAt=reader.GetDateTime(9),tableNumber=reader.GetString(10),deliveryFee=reader.GetDecimal(11),items=JsonDocument.Parse(reader.GetString(12)).RootElement.Clone()});
+    while(await reader.ReadAsync(ct))rows.Add(new {id=reader.GetGuid(0),tableId=reader.IsDBNull(1)?(Guid?)null:reader.GetGuid(1),number=reader.GetInt64(2),orderType=reader.GetString(3),status=reader.GetString(4),notes=reader.IsDBNull(5)?null:reader.GetString(5),subtotal=reader.GetDecimal(6),discount=reader.GetDecimal(7),total=reader.GetDecimal(8),createdAt=reader.GetDateTime(9),tableNumber=reader.GetString(10),deliveryFee=reader.GetDecimal(11),items=JsonDocument.Parse(reader.GetString(12)).RootElement.Clone(),subtotal=reader.GetDecimal(6),receivedAmount=reader.GetDecimal(14),changeAmount=reader.GetDecimal(15)});
     return Results.Ok(rows);
 });
 app.MapGet("/api/pos/sales-summary", async (DateTime? from,DateTime? to,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct) =>
