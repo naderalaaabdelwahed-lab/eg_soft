@@ -789,6 +789,58 @@ public partial class SalesPage : Page
         return button;
     }
 
+    private TableSummaryDto? SelectHallTableDialog(string title, string instruction, IEnumerable<TableSummaryDto> sourceTables)
+    {
+        var tables = sourceTables.ToList();
+        if (tables.Count == 0) return null;
+
+        TableSummaryDto? selected = null;
+        var grid = new UniformGrid { Columns = 4, Margin = new Thickness(2) };
+        foreach (var table in tables)
+        {
+            var active = GetActiveOrderForTable(table) is not null;
+            var statusText = active ? "مشغولة" : table.Status == "reserved" ? "محجوزة" : "متاحة";
+            var background = active
+                ? Color.FromRgb(255, 231, 233)
+                : table.Status == "reserved" ? Color.FromRgb(255, 246, 218) : Color.FromRgb(225, 244, 231);
+            var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            content.Children.Add(new TextBlock { Text = "♧", FontSize = 21, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = $"طاولة {table.TableNumber}", FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = table.AreaName, FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            content.Children.Add(new TextBlock { Text = statusText, FontSize = 11, Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
+            var card = new Button
+            {
+                Content = content,
+                Tag = table,
+                Margin = new Thickness(5),
+                Padding = new Thickness(8),
+                MinHeight = 92,
+                Background = new SolidColorBrush(background),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                BorderThickness = new Thickness(1),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                FontWeight = FontWeights.Normal
+            };
+            card.Click += (_, _) => selected = table;
+            grid.Children.Add(card);
+        }
+
+        var host = new StackPanel();
+        host.Children.Add(new TextBlock { Text = instruction, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(51, 65, 85)), Margin = new Thickness(4, 0, 4, 12), TextWrapping = TextWrapping.Wrap });
+        host.Children.Add(new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 390 });
+        var cancel = CreateHallDialogButton("إلغاء", false);
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        footer.Children.Add(cancel); host.Children.Add(footer);
+        var dialog = CreateHallActionDialog(title, host, 560, 560);
+        foreach (var card in grid.Children.OfType<Button>())
+        {
+            card.Click -= (_, _) => { };
+            card.Click += (_, _) => dialog.DialogResult = true;
+        }
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        return dialog.ShowDialog() == true ? selected : null;
+    }
+
     private async Task CashPaymentAsync()
     {
         if (_selectedHallTable is null) return;
@@ -850,12 +902,8 @@ public partial class SalesPage : Page
             var order = GetActiveOrderForTable(_selectedHallTable);
             var free = _diningTables.Where(t => t.Id != _selectedHallTable.Id && t.Status == "available" && GetActiveOrderForTable(t) is null).ToList();
             if (order?.OrderId is null || free.Count == 0) { MessageBox.Show("يلزم وجود طلب على الطاولة الحالية وطاولة أخرى فارغة."); return; }
-            var pick = new ComboBox { ItemsSource = free, DisplayMemberPath = "TableNumber", SelectedIndex = 0, Margin = new Thickness(12) };
-            var panel = new StackPanel(); panel.Children.Add(new TextBlock { Text = "اختر الطاولة الفارغة", Margin = new Thickness(12,12,12,0) }); panel.Children.Add(pick);
-            var ok = new Button { Content = "نقل الطلب", Margin = new Thickness(12), Padding = new Thickness(10) }; panel.Children.Add(ok);
-            var win = CreateHallActionDialog("نقل طاولة", panel, 390, 235);
-            ok.Click += (_, _) => win.DialogResult = true;
-            if (win.ShowDialog() == true && pick.SelectedItem is TableSummaryDto target)
+            var target = SelectHallTableDialog("نقل الطلب لطاولة أخرى", "اختار الطاولة الفارغة التي سيتم نقل الطلب إليها", free);
+            if (target is not null)
             {
                 var response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{order.OrderId}/move-table", new { targetTableId = target.Id });
                 if (response.IsSuccessStatusCode) { await LoadDatabaseOrdersAsync(); await RefreshTablesCountAsync(); }
@@ -868,14 +916,10 @@ public partial class SalesPage : Page
             var targetOrder = GetActiveOrderForTable(_selectedHallTable);
             var sources = _diningTables.Where(t => t.Id != _selectedHallTable.Id && GetActiveOrderForTable(t) is not null).ToList();
             if (targetOrder?.OrderId is null || sources.Count == 0) { MessageBox.Show("الدمج يتطلب طلبًا مفتوحًا على الطاولة الحالية والطاولة الأخرى."); return; }
-            var pick = new ComboBox { ItemsSource = sources, DisplayMemberPath = "TableNumber", SelectedIndex = 0, Margin = new Thickness(12) };
-            var panel = new StackPanel(); panel.Children.Add(new TextBlock { Text = "اختر الطاولة التي سيتم دمج طلبها في الطاولة الحالية", Margin = new Thickness(12,12,12,0) }); panel.Children.Add(pick);
-            var ok = new Button { Content = "دمج الطلبين", Margin = new Thickness(12), Padding = new Thickness(10) }; panel.Children.Add(ok);
-            var win = CreateHallActionDialog("دمج الطاولات", panel, 430, 250);
-            ok.Click += (_, _) => win.DialogResult = true;
-            if (win.ShowDialog() == true && pick.SelectedItem is TableSummaryDto source)
+            var source = SelectHallTableDialog("دمج الطاولات", "اختار الطاولة المشغولة التي سيتم دمج طلبها في الطاولة الحالية", sources);
+            if (source is not null)
             {
-                if (MessageBox.Show($"سيتم دمج طلب طاولة {source.TableNumber} في الطاولة الحالية. متابعة؟", "تأكيد الدمج", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show($"سيتم دمج طلب طاولة {source.TableNumber} من منطقة {source.AreaName} في الطاولة الحالية. متابعة؟", "تأكيد الدمج", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders/merge", new { targetTableId = _selectedHallTable.Id, sourceTableId = source.Id });
                 if (response.IsSuccessStatusCode) { await LoadDatabaseOrdersAsync(); await RefreshTablesCountAsync(); }
                 else MessageBox.Show("تعذر الدمج. يجب أن يكون على الطاولتين طلب مفتوح.");
@@ -888,24 +932,17 @@ public partial class SalesPage : Page
             if (sourceOrder?.OrderId is null) { MessageBox.Show("لا يوجد طلب مفتوح على الطاولة الحالية."); return; }
             var items = GetCurrentTableItems(_selectedHallTable);
             if (items.Count == 0) { MessageBox.Show("الفاتورة لا تحتوي أصنافًا."); return; }
-            var itemPick = new ComboBox { ItemsSource = items, DisplayMemberPath = "Name", SelectedIndex = 0, Margin = new Thickness(0, 6, 0, 10), MinWidth = 230 };
+            var itemPick = new ComboBox { ItemsSource = items, DisplayMemberPath = "Name", SelectedIndex = 0, Margin = new Thickness(0, 6, 0, 10), MinWidth = 230, Padding = new Thickness(6) };
             var qty = new TextBox { Text = "1", Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8) };
-            var panel = new StackPanel { Margin = new Thickness(16) };
-            panel.Children.Add(new TextBlock { Text = "اختر الصنف" }); panel.Children.Add(itemPick);
-            panel.Children.Add(new TextBlock { Text = "الكمية" }); panel.Children.Add(qty);
-            ComboBox? targetPick = null;
-            if (action == "move-item")
-            {
-                targetPick = new ComboBox { ItemsSource = _diningTables.Where(t => t.Id != _selectedHallTable.Id).ToList(), DisplayMemberPath = "TableNumber", SelectedIndex = 0, Margin = new Thickness(0, 4, 0, 8) };
-                panel.Children.Add(new TextBlock { Text = "الطاولة المستقبلة" }); panel.Children.Add(targetPick);
-            }
-            var ok = new Button { Content = action == "delete-item" ? "حذف الصنف" : "نقل الصنف", Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromRgb(36,87,197)), Foreground = Brushes.White };
+            var panel = new StackPanel { Margin = new Thickness(4) };
+            panel.Children.Add(new TextBlock { Text = "الصنف المطلوب", FontWeight = FontWeights.SemiBold }); panel.Children.Add(itemPick);
+            panel.Children.Add(new TextBlock { Text = "الكمية", FontWeight = FontWeights.SemiBold }); panel.Children.Add(qty);
+            var ok = CreateHallDialogButton(action == "delete-item" ? "حذف الصنف" : "اختيار الطاولة");
             panel.Children.Add(ok);
-            var win = CreateHallActionDialog(action == "delete-item" ? "حذف عنصر من الفاتورة" : "نقل صنف لطاولة أخرى", panel, 410, action == "delete-item" ? 300 : 380);
+            var win = CreateHallActionDialog(action == "delete-item" ? "حذف عنصر من الفاتورة" : "نقل صنف لطاولة أخرى", panel, 410, 290);
             ok.Click += (_, _) =>
             {
                 if (itemPick.SelectedItem is not CartItem || !int.TryParse(qty.Text, out var q) || q <= 0) { MessageBox.Show("اختار صنفًا واكتب كمية صحيحة."); return; }
-                if (action == "move-item" && targetPick?.SelectedItem is not TableSummaryDto) { MessageBox.Show("اختار الطاولة المستقبلة."); return; }
                 win.DialogResult = true;
             };
             if (win.ShowDialog() == true && itemPick.SelectedItem is CartItem selected && int.TryParse(qty.Text, out var quantity))
@@ -917,7 +954,8 @@ public partial class SalesPage : Page
                     response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/remove", new { productId = product.Id, quantity });
                 else
                 {
-                    var target = (TableSummaryDto)targetPick!.SelectedItem;
+                    var target = SelectHallTableDialog("نقل صنف لطاولة أخرى", "اختار الطاولة المستقبلة للصنف", _diningTables.Where(t => t.Id != _selectedHallTable.Id));
+                    if (target is null) return;
                     response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/move", new { productId = product.Id, quantity, targetTableId = target.Id });
                 }
                 if (response.IsSuccessStatusCode) { _tableCarts.Remove(_selectedHallTable.Id); await LoadDatabaseOrdersAsync(); await RefreshTablesCountAsync(); RenderHallTables(); }
