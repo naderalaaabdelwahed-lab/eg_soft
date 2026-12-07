@@ -635,7 +635,7 @@ public partial class SalesPage : Page
         foreach (var table in _diningTables)
         {
             bool localOrder = (_tableCarts.TryGetValue(table.Id, out var items) && items.Count > 0) || GetSavedHallOrderCart(table).Count > 0;
-            var status = localOrder ? "مشغولة (طلب محلي)" : table.Status switch
+            var status = localOrder ? "مشغولة" : table.Status switch
             {
                 "available" => "متاحة",
                 "occupied" => "مشغولة",
@@ -649,7 +649,17 @@ public partial class SalesPage : Page
             var cardContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             cardContent.Children.Add(new TextBlock { Text = "♧", FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center });
             cardContent.Children.Add(new TextBlock { Text = $"طاولة {table.TableNumber}", FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
-            cardContent.Children.Add(new TextBlock { Text = status, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,5,0,0) });
+            cardContent.Children.Add(new TextBlock
+            {
+                Text = table.AreaName,
+                FontSize = 10,
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 180,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+            cardContent.Children.Add(new TextBlock { Text = status, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,3,0,0) });
             var card = new Button { Content = cardContent, Tag = table, Margin = new Thickness(5), Padding = new Thickness(8), MinHeight = 70, Background = new SolidColorBrush(bg), BorderBrush = _selectedHallTable?.Id == table.Id ? new SolidColorBrush(Color.FromRgb(36,87,197)) : new SolidColorBrush(Color.FromRgb(120,190,130)), BorderThickness = _selectedHallTable?.Id == table.Id ? new Thickness(3) : new Thickness(1), FontWeight = FontWeights.SemiBold };
             card.Click += HallTable_Click;
             card.PreviewMouseLeftButtonDown += HallTable_PreviewMouseLeftButtonDown;
