@@ -778,6 +778,7 @@ public partial class SalesPage : Page
                 customerSuggestions.ItemsSource = matches;
                 customerSuggestions.Visibility = matches.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
                 suggestionsLabel.Visibility = matches.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                customerSuggestions.IsDropDownOpen = matches.Count > 0;
                 if (matches.Count > 0) status.Text = "اختار العميل من القائمة أو أكمل كتابة الرقم.";
                 else status.Text = query.Length >= 3 ? "لا توجد أرقام محفوظة مطابقة — يمكنك تسجيل عميل جديد." : "اكتب 3 أرقام على الأقل لعرض العملاء.";
             }
