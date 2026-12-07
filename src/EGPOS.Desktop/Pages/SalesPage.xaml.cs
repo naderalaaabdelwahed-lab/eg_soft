@@ -324,10 +324,12 @@ public partial class SalesPage : Page
         panel.Children.Add(new TextBlock { Text = $"نوع الخصم — إجمالي الأصناف {_cart.Sum(i => i.Price*i.Quantity):N2} ج.م", FontSize = 14 });
         panel.Children.Add(mode); panel.Children.Add(input);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        var apply = new Button { Content = "تطبيق", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(36, 87, 197)), Foreground = Brushes.White, BorderThickness = new Thickness(0) };
-        var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 8, 16, 8) };
+        var apply = CreateHallDialogButton("تطبيق");
+        var cancel = CreateHallDialogButton("إلغاء", false);
+        apply.MinWidth = 130; cancel.MinWidth = 110;
+        buttons.HorizontalAlignment = HorizontalAlignment.Center;
         buttons.Children.Add(apply); buttons.Children.Add(cancel); panel.Children.Add(buttons);
-        var dialog = new Window { Title = "تحديد الخصم", Width = 370, Height = 230, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Window.GetWindow(this), Content = panel, ResizeMode = ResizeMode.NoResize };
+        var dialog = CreateHallActionDialog("تحديد الخصم", panel, 460, 340);
         apply.Click += (_, _) =>
         {
             if (!decimal.TryParse(input.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var value) && !decimal.TryParse(input.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out value))
@@ -786,7 +788,7 @@ public partial class SalesPage : Page
             BorderThickness = new Thickness(1)
         };
         button.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
-            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='{x:Type Button}'><Border x:Name='Bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='8' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.88'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.72'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='Bd' Property='Opacity' Value='0.45'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='{x:Type Button}'><Border x:Name='Bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='8' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' RecognizesAccessKey='True' TextElement.Foreground='{TemplateBinding Foreground}' TextElement.FontWeight='{TemplateBinding FontWeight}'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.9'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.78'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='Bd' Property='Opacity' Value='0.45'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
         return button;
     }
 
@@ -1056,13 +1058,15 @@ public partial class SalesPage : Page
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
         var ok = CreateHallDialogButton("تأكيد السداد");
         var cancel = CreateHallDialogButton("إلغاء", false);
-        ok.MinWidth = 155;
-        cancel.MinWidth = 110;
+        ok.MinWidth = 175;
+        ok.MinHeight = 48;
+        cancel.MinWidth = 125;
+        cancel.MinHeight = 48;
         footer.Children.Add(ok);
         footer.Children.Add(cancel);
         panel.Children.Add(footer);
 
-        var dialog = CreateHallActionDialog("سداد نقدي", panel, 470, 520);
+        var dialog = CreateHallActionDialog("سداد نقدي", panel, 500, 610);
         ok.Click += (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(amount.Text))
@@ -1093,6 +1097,35 @@ public partial class SalesPage : Page
         }
     }
 
+    private bool ShowHallConfirmation(string title, string message, string confirmText, bool danger = false)
+    {
+        var panel = new StackPanel { Margin = new Thickness(8) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = message,
+            FontSize = 16,
+            Foreground = new SolidColorBrush(Color.FromRgb(51, 65, 85)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(4, 8, 4, 18)
+        });
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var confirm = CreateHallDialogButton(confirmText);
+        var cancel = CreateHallDialogButton("رجوع", false);
+        if (danger)
+        {
+            confirm.Background = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            confirm.BorderBrush = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+        }
+        confirm.MinWidth = 140; confirm.MinHeight = 46;
+        cancel.MinWidth = 110; cancel.MinHeight = 46;
+        footer.Children.Add(confirm); footer.Children.Add(cancel);
+        panel.Children.Add(footer);
+        var dialog = CreateHallActionDialog(title, panel, 480, 250);
+        confirm.Click += (_, _) => dialog.DialogResult = true;
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        return dialog.ShowDialog() == true;
+    }
+
     private async void HallAction_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedHallTable is null) { MessageBox.Show("اختار طاولة أولًا.", "الصالة", MessageBoxButton.OK, MessageBoxImage.Information); return; }
@@ -1107,9 +1140,12 @@ public partial class SalesPage : Page
         if (action == "cash") { await CashPaymentAsync(); return; }
         if (action is "clear" or "finish")
         {
-            var confirm = MessageBox.Show("سيتم إغلاق الطلب واعتباره مدفوعًا بالكامل وتحرير الطاولة. هل تريد المتابعة؟",
-                "تأكيد إنهاء الطلب", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-            if (confirm == MessageBoxResult.Yes) await CloseTableOrderAsync(true, 0);
+            var title = action == "clear" ? "إفراغ الطاولة" : "إنهاء الطاولة";
+            var message = action == "clear"
+                ? "سيتم إغلاق الطلب الحالي واعتباره مدفوعًا بالكامل، ثم تحرير الطاولة. هل تريد المتابعة؟"
+                : "سيتم إنهاء الطلب وتحرير الطاولة باعتباره مدفوعًا بالكامل. هل تريد المتابعة؟";
+            if (ShowHallConfirmation(title, message, "تأكيد الإنهاء", true))
+                await CloseTableOrderAsync(true, 0);
             return;
         }
         if (action == "print")
