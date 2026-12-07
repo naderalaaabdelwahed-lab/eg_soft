@@ -226,6 +226,7 @@ public partial class SalesPage : Page
         if (DeliveryFeeBox is not null) DeliveryFeeBox.Visibility = _orderMode == "الدليفري" && _remoteOrderEntry ? Visibility.Visible : Visibility.Collapsed;
         if (DeliveryAddressBox is not null) DeliveryAddressBox.Visibility = _orderMode == "الدليفري" && _remoteOrderEntry ? Visibility.Visible : Visibility.Collapsed;
         if (BackToRemoteOrdersButton is not null) BackToRemoteOrdersButton.Visibility = remoteMode && _remoteOrderEntry ? Visibility.Visible : Visibility.Collapsed;
+        if (BackToHallButton is not null) BackToHallButton.Visibility = remoteMode && _remoteOrderEntry ? Visibility.Collapsed : Visibility.Visible;
         bool hallOverview = _orderMode == "الصالة" && !_hallOrderEntry;
         HallWorkspace.Visibility = hallOverview ? Visibility.Visible : Visibility.Collapsed;
         RemoteOrdersWorkspace.Visibility = remoteOverview ? Visibility.Visible : Visibility.Collapsed;
