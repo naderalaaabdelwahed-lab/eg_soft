@@ -528,6 +528,47 @@ public partial class SalesPage : Page
             _tableCarts[_selectedHallTable.Id] = _cart.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }).ToList();
     }
 
+    private void QueueTableOrderSave()
+    {
+        _tableSaveVersion++;
+        if (_tableSaveWorkerRunning) return;
+        _tableSaveWorkerRunning = true;
+        _ = SaveTableOrderWorkerAsync();
+    }
+
+    private async Task SaveTableOrderWorkerAsync()
+    {
+        try
+        {
+            while (_selectedHallTable is not null && _cart.Count > 0)
+            {
+                var version = _tableSaveVersion;
+                var tableId = _selectedHallTable.Id;
+                var snapshot = _cart.Select(i => new PosOrderItemRequest(i.ProductId, i.Quantity)).ToList();
+                var payload = new PosOrderRequest("dine_in", tableId, _discountAmount, 0, null, snapshot);
+                using var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders", payload);
+                if (!response.IsSuccessStatusCode)
+                {
+                    MessageBox.Show($"تعذر حفظ طلب الطاولة في قاعدة البيانات. (HTTP {(int)response.StatusCode})", "حفظ الطلب", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    break;
+                }
+
+                _lastTableSavedVersion = version;
+                if (version == _tableSaveVersion) break;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("تعذر حفظ طلب الطاولة في قاعدة البيانات: " + ex.Message, "حفظ الطلب", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _tableSaveWorkerRunning = false;
+            if (_selectedHallTable is not null && _cart.Count > 0 && _tableSaveVersion > _lastTableSavedVersion)
+                QueueTableOrderSave();
+        }
+    }
+
     private void RenderHallTables()
     {
         if (HallTablesGrid is null) return;
