@@ -138,6 +138,18 @@ await using (var schemaCommand = new NpgsqlCommand("""
     UPDATE public.suppliers SET company_name='Supplier ' || id::text WHERE company_name IS NULL OR trim(company_name)='';
     ALTER TABLE public.suppliers ALTER COLUMN company_name SET NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_suppliers_org_name ON public.suppliers(organization_id,company_name);
+    CREATE TABLE IF NOT EXISTS public.pos_payments (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+      organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+      branch_id uuid NOT NULL REFERENCES public.branches(id),
+      payment_method text NOT NULL DEFAULT 'cash',
+      amount numeric NOT NULL CHECK(amount >= 0),
+      received_amount numeric NOT NULL CHECK(received_amount >= amount),
+      change_amount numeric NOT NULL DEFAULT 0 CHECK(change_amount >= 0),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_pos_payments_order ON public.pos_payments(order_id,created_at DESC);
     """, schemaConnection))
 {
     await schemaCommand.ExecuteNonQueryAsync();
@@ -599,6 +611,88 @@ app.MapGet("/api/pos/sales-summary", async (DateTime? from,DateTime? to,HttpRequ
 });
 
 app.MapPost("/api/pos/orders", async (PosOrderInput input,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct)=>{var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();if(input.Items is null||input.Items.Count==0||input.Items.Any(i=>i.Quantity<=0))return Results.BadRequest();await using var connection=await dataSource.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);decimal subtotal=0;var items=new List<(Guid id,string name,Guid? station,decimal price,int qty)>();foreach(var i in input.Items){await using var cmd=new NpgsqlCommand("SELECT id,name,prep_station_id,sale_price FROM public.products WHERE id=@id AND organization_id=@org AND is_available",connection,transaction);cmd.Parameters.AddWithValue("id",i.ProductId);cmd.Parameters.AddWithValue("org",context.OrganizationId);await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.BadRequest();var id=rd.GetGuid(0);var name=rd.GetString(1);Guid? st=rd.IsDBNull(2)?null:rd.GetGuid(2);var price=rd.GetDecimal(3);rd.Close();subtotal+=price*i.Quantity;items.Add((id,name,st,price,i.Quantity));}if(input.Discount<0||input.Discount>subtotal||input.DeliveryFee<0)return Results.BadRequest();if(input.TableId is Guid tid){await using var check=new NpgsqlCommand("SELECT 1 FROM public.dining_tables t JOIN public.dining_areas a ON a.id=t.area_id WHERE t.id=@id AND a.organization_id=@org AND a.branch_id=@branch AND t.is_active FOR UPDATE",connection,transaction);check.Parameters.AddWithValue("id",tid);check.Parameters.AddWithValue("org",context.OrganizationId);check.Parameters.AddWithValue("branch",context.BranchId);if(await check.ExecuteScalarAsync(ct)==null)return Results.BadRequest();}long num;await using(var nc=new NpgsqlCommand("SELECT COALESCE(MAX(order_number),0)+1 FROM public.orders WHERE organization_id=@org AND branch_id=@branch",connection,transaction)){nc.Parameters.AddWithValue("org",context.OrganizationId);nc.Parameters.AddWithValue("branch",context.BranchId);num=(long)(await nc.ExecuteScalarAsync(ct)??0L);}var total=subtotal-input.Discount+input.DeliveryFee;Guid orderId; bool updatingExisting=false; if(input.TableId is Guid existingTable){await using var findOrder=new NpgsqlCommand("SELECT id,order_number FROM public.orders WHERE organization_id=@org AND branch_id=@branch AND table_id=@table AND status IN ('open','held','sent','preparing','ready') ORDER BY opened_at DESC LIMIT 1 FOR UPDATE",connection,transaction);findOrder.Parameters.AddWithValue("org",context.OrganizationId);findOrder.Parameters.AddWithValue("branch",context.BranchId);findOrder.Parameters.AddWithValue("table",existingTable);await using var findReader=await findOrder.ExecuteReaderAsync(ct);if(await findReader.ReadAsync(ct)){orderId=findReader.GetGuid(0);num=findReader.GetInt64(1);updatingExisting=true;}else orderId=Guid.Empty;findReader.Close();}else orderId=Guid.Empty;if(updatingExisting){await using(var updateOrder=new NpgsqlCommand("UPDATE public.orders SET order_type=@type,status='open',notes=@notes,subtotal=@sub,discount_amount=@discount,tax_amount=0,total_amount=@total WHERE id=@id",connection,transaction)){updateOrder.Parameters.AddWithValue("id",orderId);updateOrder.Parameters.AddWithValue("type",input.OrderType);updateOrder.Parameters.AddWithValue("notes",(object?)input.Notes??DBNull.Value);updateOrder.Parameters.AddWithValue("sub",subtotal);updateOrder.Parameters.AddWithValue("discount",input.Discount);updateOrder.Parameters.AddWithValue("total",total);await updateOrder.ExecuteNonQueryAsync(ct);}await using(var deleteItems=new NpgsqlCommand("DELETE FROM public.order_items WHERE order_id=@order",connection,transaction)){deleteItems.Parameters.AddWithValue("order",orderId);await deleteItems.ExecuteNonQueryAsync(ct);}}else{await using(var oc=new NpgsqlCommand("INSERT INTO public.orders(organization_id,branch_id,order_number,order_type,table_id,status,notes,subtotal,discount_amount,tax_amount,total_amount) VALUES(@org,@branch,@num,@type,@table,@status,@notes,@sub,@discount,0,@total) RETURNING id",connection,transaction)){oc.Parameters.AddWithValue("org",context.OrganizationId);oc.Parameters.AddWithValue("branch",context.BranchId);oc.Parameters.AddWithValue("num",num);oc.Parameters.AddWithValue("type",input.OrderType);oc.Parameters.AddWithValue("status",input.TableId is null ? "completed" : "open");oc.Parameters.AddWithValue("table",(object?)input.TableId??DBNull.Value);oc.Parameters.AddWithValue("notes",(object?)input.Notes??DBNull.Value);oc.Parameters.AddWithValue("sub",subtotal);oc.Parameters.AddWithValue("discount",input.Discount);oc.Parameters.AddWithValue("total",total);orderId=(Guid)(await oc.ExecuteScalarAsync(ct)!);}}foreach(var i in items){await using var ic=new NpgsqlCommand("INSERT INTO public.order_items(order_id,product_id,prep_station_id,product_name_snapshot,quantity,unit_price,discount_amount,tax_amount,line_total,kitchen_status) VALUES(@order,@product,@station,@name,@qty,@price,0,0,@line,'new')",connection,transaction);ic.Parameters.AddWithValue("order",orderId);ic.Parameters.AddWithValue("product",i.id);ic.Parameters.AddWithValue("station",(object?)i.station??DBNull.Value);ic.Parameters.AddWithValue("name",i.name);ic.Parameters.AddWithValue("qty",i.qty);ic.Parameters.AddWithValue("price",i.price);ic.Parameters.AddWithValue("line",i.price*i.qty);await ic.ExecuteNonQueryAsync(ct);}if(input.TableId is Guid table){await using var tc=new NpgsqlCommand("UPDATE public.dining_tables SET status='occupied' WHERE id=@id",connection,transaction);tc.Parameters.AddWithValue("id",table);await tc.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Ok(new{id=orderId,orderNumber=num,total,status="open"});});
+app.MapPost("/api/pos/orders/{id:guid}/close", async (Guid id, PosCloseInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    Guid? tableId; decimal total; string status;
+    await using (var read = new NpgsqlCommand("SELECT table_id,total_amount,status FROM public.orders WHERE id=@id AND organization_id=@org AND branch_id=@branch FOR UPDATE", connection, transaction))
+    {
+        read.Parameters.AddWithValue("id", id); read.Parameters.AddWithValue("org", context.OrganizationId); read.Parameters.AddWithValue("branch", context.BranchId);
+        await using var r = await read.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return Results.NotFound(new { message = "الطلب غير موجود." });
+        tableId = r.IsDBNull(0) ? null : r.GetGuid(0); total = r.GetDecimal(1); status = r.GetString(2);
+    }
+    if (status is "completed" or "cancelled") return Results.BadRequest(new { message = "الطلب مغلق بالفعل." });
+    var received = input.AssumePaid ? total : input.ReceivedAmount;
+    if (received < total) return Results.BadRequest(new { message = "المبلغ المستلم أقل من إجمالي الفاتورة." });
+    await using (var payment = new NpgsqlCommand("INSERT INTO public.pos_payments(order_id,organization_id,branch_id,payment_method,amount,received_amount,change_amount) VALUES(@order,@org,@branch,@method,@amount,@received,@change)", connection, transaction))
+    {
+        payment.Parameters.AddWithValue("order", id); payment.Parameters.AddWithValue("org", context.OrganizationId); payment.Parameters.AddWithValue("branch", context.BranchId);
+        payment.Parameters.AddWithValue("method", string.IsNullOrWhiteSpace(input.PaymentMethod) ? "cash" : input.PaymentMethod);
+        payment.Parameters.AddWithValue("amount", total); payment.Parameters.AddWithValue("received", received); payment.Parameters.AddWithValue("change", received-total);
+        await payment.ExecuteNonQueryAsync(ct);
+    }
+    await using (var close = new NpgsqlCommand("UPDATE public.orders SET status='completed',closed_at=now() WHERE id=@id", connection, transaction))
+    { close.Parameters.AddWithValue("id", id); await close.ExecuteNonQueryAsync(ct); }
+    if (tableId is Guid tid)
+    {
+        await using var free = new NpgsqlCommand("UPDATE public.dining_tables SET status='available' WHERE id=@id", connection, transaction);
+        free.Parameters.AddWithValue("id", tid); await free.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    return Results.Ok(new { status = "completed", total, receivedAmount = received, change = received-total });
+});
+
+app.MapPost("/api/pos/orders/{id:guid}/move-table", async (Guid id, PosMoveTableInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var tx = await connection.BeginTransactionAsync(ct);
+    Guid oldTable;
+    await using (var find = new NpgsqlCommand("SELECT table_id FROM public.orders WHERE id=@id AND organization_id=@org AND branch_id=@branch AND status IN ('open','held','sent','preparing','ready') FOR UPDATE", connection, tx))
+    {
+        find.Parameters.AddWithValue("id", id); find.Parameters.AddWithValue("org", context.OrganizationId); find.Parameters.AddWithValue("branch", context.BranchId);
+        var v = await find.ExecuteScalarAsync(ct); if (v is not Guid g) return Results.NotFound(); oldTable = g;
+    }
+    if (oldTable == input.TargetTableId) return Results.BadRequest(new { message = "دي نفس الطاولة الحالية." });
+    await using (var check = new NpgsqlCommand("SELECT 1 FROM public.dining_tables t JOIN public.dining_areas a ON a.id=t.area_id WHERE t.id=@target AND t.is_active AND a.organization_id=@org AND a.branch_id=@branch AND NOT EXISTS(SELECT 1 FROM public.orders o WHERE o.table_id=t.id AND o.status IN ('open','held','sent','preparing','ready'))", connection, tx))
+    { check.Parameters.AddWithValue("target", input.TargetTableId); check.Parameters.AddWithValue("org", context.OrganizationId); check.Parameters.AddWithValue("branch", context.BranchId); if (await check.ExecuteScalarAsync(ct) is null) return Results.BadRequest(new { message = "الطاولة المستقبِلة غير متاحة أو عليها طلب." }); }
+    await using (var update = new NpgsqlCommand("UPDATE public.orders SET table_id=@target WHERE id=@id", connection, tx))
+    { update.Parameters.AddWithValue("target", input.TargetTableId); update.Parameters.AddWithValue("id", id); await update.ExecuteNonQueryAsync(ct); }
+    await using (var tables = new NpgsqlCommand("UPDATE public.dining_tables SET status=CASE WHEN id=@old THEN 'available' WHEN id=@target THEN 'occupied' ELSE status END WHERE id IN (@old,@target)", connection, tx))
+    { tables.Parameters.AddWithValue("old", oldTable); tables.Parameters.AddWithValue("target", input.TargetTableId); await tables.ExecuteNonQueryAsync(ct); }
+    await tx.CommitAsync(ct); return Results.Ok();
+});
+
+app.MapPost("/api/pos/orders/merge", async (PosMergeInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    if (input.TargetTableId == input.SourceTableId) return Results.BadRequest(new { message = "اختار طاولتين مختلفتين." });
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var tx = await connection.BeginTransactionAsync(ct);
+    Guid targetOrder; Guid sourceOrder;
+    await using (var find = new NpgsqlCommand("SELECT id,table_id FROM public.orders WHERE organization_id=@org AND branch_id=@branch AND status IN ('open','held','sent','preparing','ready') AND table_id IN (@target,@source) FOR UPDATE", connection, tx))
+    {
+        find.Parameters.AddWithValue("org", context.OrganizationId); find.Parameters.AddWithValue("branch", context.BranchId); find.Parameters.AddWithValue("target", input.TargetTableId); find.Parameters.AddWithValue("source", input.SourceTableId);
+        Guid? t=null,sid=null; await using var r=await find.ExecuteReaderAsync(ct); while(await r.ReadAsync(ct)){var oid=r.GetGuid(0);var tid=r.GetGuid(1);if(tid==input.TargetTableId)t=oid;if(tid==input.SourceTableId)sid=oid;}
+        if(t is null || sid is null) return Results.BadRequest(new { message = "الدمج يتطلب وجود طلب مفتوح على الطاولتين." }); targetOrder=t.Value; sourceOrder=sid.Value;
+    }
+    await using (var items = new NpgsqlCommand("UPDATE public.order_items SET order_id=@target WHERE order_id=@source", connection, tx))
+    { items.Parameters.AddWithValue("target", targetOrder); items.Parameters.AddWithValue("source", sourceOrder); await items.ExecuteNonQueryAsync(ct); }
+    await using (var recalc = new NpgsqlCommand("UPDATE public.orders SET subtotal=(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@target),total_amount=(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@target)-discount_amount WHERE id=@target", connection, tx))
+    { recalc.Parameters.AddWithValue("target", targetOrder); await recalc.ExecuteNonQueryAsync(ct); }
+    await using (var remove = new NpgsqlCommand("DELETE FROM public.orders WHERE id=@source", connection, tx))
+    { remove.Parameters.AddWithValue("source", sourceOrder); await remove.ExecuteNonQueryAsync(ct); }
+    await using (var free = new NpgsqlCommand("UPDATE public.dining_tables SET status='available' WHERE id=@source", connection, tx))
+    { free.Parameters.AddWithValue("source", input.SourceTableId); await free.ExecuteNonQueryAsync(ct); }
+    await tx.CommitAsync(ct); return Results.Ok();
+});
+
 app.MapGet("/api/dining/areas", async (HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
 {
     var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
@@ -1038,6 +1132,9 @@ sealed record UnitInput(string Name,string Abbreviation,string UnitType,short De
 sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);
 sealed record PosOrderItemInput(Guid ProductId,int Quantity);
 sealed record PosOrderInput(string OrderType,Guid? TableId,decimal Discount,decimal DeliveryFee,string? Notes,List<PosOrderItemInput> Items);
+sealed record PosCloseInput(bool AssumePaid, decimal ReceivedAmount, string? PaymentMethod);
+sealed record PosMoveTableInput(Guid TargetTableId);
+sealed record PosMergeInput(Guid TargetTableId, Guid SourceTableId);
 sealed record SupplierInput(string CompanyName,string? ContactName,string? Phone,string? Phone2,string? Email,string? Address,string? TaxNumber,string? SupplierType,string? Notes,decimal OpeningBalance=0,bool IsActive=true);
 
 sealed record MenuStationInput(string Name,string Type="custom",int SortOrder=0);
