@@ -457,8 +457,11 @@ public partial class SalesPage : Page
         }
 
         var itemNotes = string.Join(" ", _cart.Where(i => !string.IsNullOrWhiteSpace(i.Note)).Select(i => $"[{i.Name}: {i.Note}]"));
-        var orderNotes = string.Join(" | ", new[] { customerName, phone, address }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        if (!string.IsNullOrWhiteSpace(itemNotes)) orderNotes = string.IsNullOrWhiteSpace(orderNotes) ? itemNotes : orderNotes + " " + itemNotes;
+        var orderNotes = _orderMode == "الصالة"
+            ? itemNotes
+            : string.Join(" | ", new[] { customerName, phone, address }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (!string.IsNullOrWhiteSpace(itemNotes) && _orderMode != "الصالة")
+            orderNotes = string.IsNullOrWhiteSpace(orderNotes) ? itemNotes : orderNotes + " " + itemNotes;
         var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, _discountAmount,
             _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes,
             _cart.Select(i => new PosOrderItemRequest(i.ProductId, i.Quantity, i.Note)).ToList());
