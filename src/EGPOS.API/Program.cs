@@ -594,6 +594,30 @@ app.MapGet("/api/dining/tables", async (
 });
 
 
+app.MapGet("/api/pos/customers/search", async (string phone, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    phone = phone.Trim();
+    if (phone.Length < 3) return Results.Ok(Array.Empty<object>());
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var command = new NpgsqlCommand("""
+        SELECT customer_name, phone
+        FROM public.pos_customers
+        WHERE organization_id=@org AND branch_id=@branch AND phone LIKE @prefix
+        ORDER BY phone
+        LIMIT 10
+        """, connection);
+    command.Parameters.AddWithValue("org", context.OrganizationId);
+    command.Parameters.AddWithValue("branch", context.BranchId);
+    command.Parameters.AddWithValue("prefix", phone + "%");
+    var matches = new List<object>();
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    while (await reader.ReadAsync(ct))
+        matches.Add(new { name = reader.GetString(0), phone = reader.GetString(1) });
+    return Results.Ok(matches);
+});
+
 app.MapGet("/api/pos/customers/by-phone/{phone}", async (string phone, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
 {
     var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
