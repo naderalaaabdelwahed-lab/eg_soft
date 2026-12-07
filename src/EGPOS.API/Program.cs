@@ -720,8 +720,6 @@ app.MapPost("/api/pos/orders/{id:guid}/items/remove", async (Guid id, PosRemoveI
     }
     await using (var recalc = new NpgsqlCommand("UPDATE public.orders SET subtotal=(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@id),discount_amount=LEAST(discount_amount,(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@id)),total_amount=GREATEST(0,(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@id)-LEAST(discount_amount,(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@id))) WHERE id=@id AND organization_id=@org AND branch_id=@branch AND status IN ('open','held','sent','preparing','ready')", connection, tx))
     { recalc.Parameters.AddWithValue("id", id); recalc.Parameters.AddWithValue("org", context.OrganizationId); recalc.Parameters.AddWithValue("branch", context.BranchId); if (await recalc.ExecuteNonQueryAsync(ct) == 0) return Results.NotFound(); }
-    await using (var freeEmpty = new NpgsqlCommand("UPDATE public.dining_tables SET status='available' WHERE id=(SELECT table_id FROM public.orders WHERE id=@id) AND NOT EXISTS(SELECT 1 FROM public.order_items WHERE order_id=@id)", connection, tx))
-    { freeEmpty.Parameters.AddWithValue("id", id); await freeEmpty.ExecuteNonQueryAsync(ct); }
     await tx.CommitAsync(ct); return Results.Ok();
 });
 
@@ -773,8 +771,6 @@ app.MapPost("/api/pos/orders/{id:guid}/items/move", async (Guid id, PosMoveItemI
     }
     await using (var occupy = new NpgsqlCommand("UPDATE public.dining_tables SET status='occupied' WHERE id=@table", connection, tx))
     { occupy.Parameters.AddWithValue("table", input.TargetTableId); await occupy.ExecuteNonQueryAsync(ct); }
-    await using (var freeSource = new NpgsqlCommand("UPDATE public.dining_tables SET status='available' WHERE id=@table AND NOT EXISTS(SELECT 1 FROM public.orders o JOIN public.order_items oi ON oi.order_id=o.id WHERE o.table_id=@table AND o.status IN ('open','held','sent','preparing','ready'))", connection, tx))
-    { freeSource.Parameters.AddWithValue("table", sourceTable); await freeSource.ExecuteNonQueryAsync(ct); }
     await tx.CommitAsync(ct); return Results.Ok();
 });
 
