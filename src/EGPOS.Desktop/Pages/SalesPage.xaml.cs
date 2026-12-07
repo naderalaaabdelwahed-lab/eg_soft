@@ -729,6 +729,66 @@ public partial class SalesPage : Page
         catch (Exception ex) { MessageBox.Show("تعذر الاتصال بالخادم: " + ex.Message); return false; }
     }
 
+    private Window CreateHallActionDialog(string title, UIElement content, double width, double height)
+    {
+        var card = new Border
+        {
+            Background = Brushes.White,
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(22),
+            Child = content,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            BorderThickness = new Thickness(1)
+        };
+        return new Window
+        {
+            Title = title,
+            Width = width,
+            Height = height,
+            MinWidth = width,
+            MinHeight = height,
+            MaxWidth = width,
+            MaxHeight = height,
+            Owner = Window.GetWindow(this),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStyle = WindowStyle.SingleBorderWindow,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            Background = new SolidColorBrush(Color.FromRgb(242, 245, 250)),
+            FlowDirection = FlowDirection.RightToLeft,
+            FontFamily = new FontFamily("Segoe UI"),
+            FontSize = 14,
+            Content = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(242, 245, 250)),
+                Padding = new Thickness(14),
+                Child = card
+            }
+        };
+    }
+
+    private Button CreateHallDialogButton(string text, bool primary = true)
+    {
+        var button = new Button
+        {
+            Content = text,
+            MinWidth = 112,
+            MinHeight = 40,
+            Padding = new Thickness(18, 8, 18, 8),
+            Margin = new Thickness(6, 12, 0, 0),
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Background = primary ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Foreground = primary ? Brushes.White : new SolidColorBrush(Color.FromRgb(51, 65, 85)),
+            BorderBrush = primary ? new SolidColorBrush(Color.FromRgb(36, 87, 197)) : new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+            BorderThickness = new Thickness(1)
+        };
+        button.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='{x:Type Button}'><Border x:Name='Bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='8' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.88'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Opacity' Value='0.72'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='Bd' Property='Opacity' Value='0.45'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+        return button;
+    }
+
     private async Task CashPaymentAsync()
     {
         if (_selectedHallTable is null) return;
@@ -748,7 +808,7 @@ public partial class SalesPage : Page
         panel.Children.Add(new TextBlock { Text = "المبلغ المستلم", Margin = new Thickness(0, 12, 0, 4) });
         panel.Children.Add(amount); panel.Children.Add(change);
         var ok = new Button { Content = "تأكيد السداد", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 14, 0, 0), Background = new SolidColorBrush(Color.FromRgb(22, 134, 83)), Foreground = Brushes.White };
-        var dialog = new Window { Title = "سداد نقدي", Width = 340, Height = 230, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel, ResizeMode = ResizeMode.NoResize };
+        var dialog = CreateHallActionDialog("سداد نقدي", panel, 390, 300);
         ok.Click += async (_, _) =>
         {
             if (!decimal.TryParse(amount.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var paid) || paid < total)
@@ -793,7 +853,7 @@ public partial class SalesPage : Page
             var pick = new ComboBox { ItemsSource = free, DisplayMemberPath = "TableNumber", SelectedIndex = 0, Margin = new Thickness(12) };
             var panel = new StackPanel(); panel.Children.Add(new TextBlock { Text = "اختر الطاولة الفارغة", Margin = new Thickness(12,12,12,0) }); panel.Children.Add(pick);
             var ok = new Button { Content = "نقل الطلب", Margin = new Thickness(12), Padding = new Thickness(10) }; panel.Children.Add(ok);
-            var win = new Window { Title = "نقل طاولة", Width = 300, Height = 180, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel };
+            var win = CreateHallActionDialog("نقل طاولة", panel, 390, 235);
             ok.Click += (_, _) => win.DialogResult = true;
             if (win.ShowDialog() == true && pick.SelectedItem is TableSummaryDto target)
             {
@@ -811,7 +871,7 @@ public partial class SalesPage : Page
             var pick = new ComboBox { ItemsSource = sources, DisplayMemberPath = "TableNumber", SelectedIndex = 0, Margin = new Thickness(12) };
             var panel = new StackPanel(); panel.Children.Add(new TextBlock { Text = "اختر الطاولة التي سيتم دمج طلبها في الطاولة الحالية", Margin = new Thickness(12,12,12,0) }); panel.Children.Add(pick);
             var ok = new Button { Content = "دمج الطلبين", Margin = new Thickness(12), Padding = new Thickness(10) }; panel.Children.Add(ok);
-            var win = new Window { Title = "دمج الطاولات", Width = 360, Height = 190, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel };
+            var win = CreateHallActionDialog("دمج الطاولات", panel, 430, 250);
             ok.Click += (_, _) => win.DialogResult = true;
             if (win.ShowDialog() == true && pick.SelectedItem is TableSummaryDto source)
             {
@@ -841,7 +901,7 @@ public partial class SalesPage : Page
             }
             var ok = new Button { Content = action == "delete-item" ? "حذف الصنف" : "نقل الصنف", Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromRgb(36,87,197)), Foreground = Brushes.White };
             panel.Children.Add(ok);
-            var win = new Window { Title = action == "delete-item" ? "حذف عنصر من الفاتورة" : "نقل صنف لطاولة أخرى", Width = 330, Height = action == "delete-item" ? 240 : 310, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel, ResizeMode = ResizeMode.NoResize };
+            var win = CreateHallActionDialog(action == "delete-item" ? "حذف عنصر من الفاتورة" : "نقل صنف لطاولة أخرى", panel, 410, action == "delete-item" ? 300 : 380);
             ok.Click += (_, _) =>
             {
                 if (itemPick.SelectedItem is not CartItem || !int.TryParse(qty.Text, out var q) || q <= 0) { MessageBox.Show("اختار صنفًا واكتب كمية صحيحة."); return; }
