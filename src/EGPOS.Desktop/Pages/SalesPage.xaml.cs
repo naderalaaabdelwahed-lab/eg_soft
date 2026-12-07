@@ -820,7 +820,45 @@ public partial class SalesPage : Page
         }
         if (action is "delete-item" or "move-item")
         {
-            MessageBox.Show("تم تجهيز اختيار الصنف في الشاشة التالية، وسأربط تحديث الصنف في قاعدة البيانات في خطوة النقل والحذف التالية.");
+            var sourceOrder = GetActiveOrderForTable(_selectedHallTable);
+            if (sourceOrder?.OrderId is null) { MessageBox.Show("لا يوجد طلب مفتوح على الطاولة الحالية."); return; }
+            var items = GetCurrentTableItems(_selectedHallTable);
+            if (items.Count == 0) { MessageBox.Show("الفاتورة لا تحتوي أصنافًا."); return; }
+            var itemPick = new ComboBox { ItemsSource = items, DisplayMemberPath = "Name", SelectedIndex = 0, Margin = new Thickness(0, 6, 0, 10), MinWidth = 230 };
+            var qty = new TextBox { Text = "1", Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8) };
+            var panel = new StackPanel { Margin = new Thickness(16) };
+            panel.Children.Add(new TextBlock { Text = "اختر الصنف" }); panel.Children.Add(itemPick);
+            panel.Children.Add(new TextBlock { Text = "الكمية" }); panel.Children.Add(qty);
+            ComboBox? targetPick = null;
+            if (action == "move-item")
+            {
+                targetPick = new ComboBox { ItemsSource = _diningTables.Where(t => t.Id != _selectedHallTable.Id).ToList(), DisplayMemberPath = "TableNumber", SelectedIndex = 0, Margin = new Thickness(0, 4, 0, 8) };
+                panel.Children.Add(new TextBlock { Text = "الطاولة المستقبلة" }); panel.Children.Add(targetPick);
+            }
+            var ok = new Button { Content = action == "delete-item" ? "حذف الصنف" : "نقل الصنف", Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromRgb(36,87,197)), Foreground = Brushes.White };
+            panel.Children.Add(ok);
+            var win = new Window { Title = action == "delete-item" ? "حذف عنصر من الفاتورة" : "نقل صنف لطاولة أخرى", Width = 330, Height = action == "delete-item" ? 240 : 310, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel, ResizeMode = ResizeMode.NoResize };
+            ok.Click += (_, _) =>
+            {
+                if (itemPick.SelectedItem is not CartItem || !int.TryParse(qty.Text, out var q) || q <= 0) { MessageBox.Show("اختار صنفًا واكتب كمية صحيحة."); return; }
+                if (action == "move-item" && targetPick?.SelectedItem is not TableSummaryDto) { MessageBox.Show("اختار الطاولة المستقبلة."); return; }
+                win.DialogResult = true;
+            };
+            if (win.ShowDialog() == true && itemPick.SelectedItem is CartItem selected && int.TryParse(qty.Text, out var quantity))
+            {
+                var product = _products.FirstOrDefault(p => p.Name == selected.Name);
+                if (product is null) { MessageBox.Show("تعذر تحديد المنتج في المنيو."); return; }
+                HttpResponseMessage response;
+                if (action == "delete-item")
+                    response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/remove", new { productId = product.Id, quantity });
+                else
+                {
+                    var target = (TableSummaryDto)targetPick!.SelectedItem;
+                    response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/move", new { productId = product.Id, quantity, targetTableId = target.Id });
+                }
+                if (response.IsSuccessStatusCode) { _tableCarts.Remove(_selectedHallTable.Id); await LoadDatabaseOrdersAsync(); await RefreshTablesCountAsync(); RenderHallTables(); }
+                else MessageBox.Show("تعذر تنفيذ العملية. راجع الكمية وحالة الطاولة.");
+            }
             return;
         }
     }
