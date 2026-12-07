@@ -22,7 +22,7 @@ public partial class SalesPage : Page
 
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
     private sealed record PosOrderItemRequest(Guid ProductId, int Quantity);
-    private sealed class DbOrderDto { public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
+    private sealed class DbOrderDto { public Guid? TableId {get;set;} public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
     private sealed class DbOrderItemDto { public string Name {get;set;}=""; public decimal Quantity {get;set;} public decimal Price {get;set;} }
     private sealed class SalesSummaryDto { public decimal Total {get;set;} public long Orders {get;set;} public decimal DeliveryFees {get;set;} public long Cancelled {get;set;} }
 
@@ -76,6 +76,7 @@ public partial class SalesPage : Page
     private sealed class OrderListRow
     {
         public string Number { get; init; } = string.Empty;
+        public Guid? TableId { get; init; }
         public string Type { get; init; } = string.Empty;
         public string Customer { get; init; } = string.Empty;
         public string Total { get; init; } = string.Empty;
@@ -400,7 +401,7 @@ public partial class SalesPage : Page
             if(saved is not null) foreach(var o in saved) {
                 var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
                 var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
-                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=0,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=0,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
@@ -604,7 +605,7 @@ public partial class SalesPage : Page
 
     private List<CartItem> GetSavedHallOrderCart(TableSummaryDto table)
     {
-        var order=_orders.FirstOrDefault(o=>o.Type=="صالة"&&o.Customer==$"طاولة {table.TableNumber}"&&(o.Status=="open"||o.Status=="held"||o.Status=="sent"||o.Status=="preparing"||o.Status=="ready"));
+        var order=_orders.FirstOrDefault(o=>o.Type=="صالة"&&o.TableId==table.Id&&(o.Status=="open"||o.Status=="held"||o.Status=="sent"||o.Status=="preparing"||o.Status=="ready"));
         if(order is null)return [];
         return order.Items.Select(i=>{var product=_products.FirstOrDefault(p=>p.Name==i.Name);return new CartItem(product?.Id??Guid.Empty,i.Name,i.Price){Quantity=i.Quantity};}).ToList();
     }
