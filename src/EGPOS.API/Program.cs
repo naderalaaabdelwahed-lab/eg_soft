@@ -1053,6 +1053,8 @@ app.UseHttpsRedirection();
 var posDataSource = app.Services.GetRequiredService<NpgsqlDataSource>();
 var posClients = app.Services.GetRequiredService<IHttpClientFactory>();
 app.MapPosOperations(posDataSource, (request, token) => ResolveUserContextAsync(request, posClients, posDataSource, supabaseAnonKey, "pos.access", token));
+// Moving items between table orders (see PosTransferEndpoints.cs).
+app.MapOrderTransfer(posDataSource, (request, token) => ResolveUserContextAsync(request, posClients, posDataSource, supabaseAnonKey, "pos.access", token));
 
 app.MapGet("/", () => Results.Ok(new { application = "EG SOFT", service = "API", status = "running" }));
 

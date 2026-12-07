@@ -778,6 +778,11 @@ public partial class SalesPage : Page
             else Checkout_Click(sender, e);
             return;
         }
+        if (sender is Button moveButton && moveButton.Tag?.ToString() is "move-item" or "move-table")
+        {
+            NavigationService?.Navigate(new TransferPage(_selectedHallTable.TableNumber));
+            return;
+        }
         var action = sender is Button b ? b.Tag?.ToString() ?? b.Content?.ToString() : "إجراء";
         MessageBox.Show($"إجراء «{action}» للطاولة {_selectedHallTable.TableNumber} غير مربوط بعد بدورة الطلبات المحفوظة.", "الصالة", MessageBoxButton.OK, MessageBoxImage.Information);
     }

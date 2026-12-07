@@ -1,0 +1,302 @@
+<Page x:Class="EGPOS.Desktop.Pages.TransferPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="نقل طلب بين الطاولات"
+      FlowDirection="RightToLeft"
+      Background="Transparent"
+      Foreground="{StaticResource TextPrimaryBrush}"
+      FontFamily="{StaticResource AppFont}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Top bar ===================== -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource AccentBrush}">
+                        <TextBlock Text="EG" FontSize="13" FontWeight="Bold" Foreground="#FF0C1512"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="نقل طلب بين الطاولات" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="HeaderSubText" Text="الصالة والطاولات" FontSize="10"
+                                   Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border x:Name="StepOnePill" Style="{StaticResource PillAccent}" Margin="0,0,6,0">
+                        <TextBlock x:Name="StepOneText" Text="1  اختار الأصناف والكميات" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentBrush}"/>
+                    </Border>
+                    <Border x:Name="StepTwoPill" Style="{StaticResource Pill}" Margin="0,0,6,0">
+                        <TextBlock x:Name="StepTwoText" Text="2  اضغط نقل" FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Border>
+                    <Border x:Name="StepThreePill" Style="{StaticResource Pill}">
+                        <TextBlock x:Name="StepThreeText" Text="3  اختار الطاولة" FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}"/>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Style="{StaticResource PillAccent}" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="رقم الطلب" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="OrderNumberText" Text="—" FontSize="14" FontWeight="Bold"
+                                       Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <Button Content="رجوع للصالة" Style="{StaticResource GhostButton}" Height="36" Padding="14,0" Click="Back_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===================== Workspace ===================== -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.62*"/>
+                <ColumnDefinition Width="1.06*"/>
+                <ColumnDefinition Width="232"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Source order -->
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="18" Margin="0,0,14,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="SourceTitle" Text="طلب الطاولة" Style="{StaticResource SectionTitleText}"/>
+                            <TextBlock x:Name="SourceSubtitle" Text="جارٍ تحميل الطلب..." FontSize="11"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
+                        </StackPanel>
+                        <Border x:Name="SourceStatusPill" Grid.Column="1" Style="{StaticResource PillWarning}"
+                                VerticalAlignment="Top">
+                            <TextBlock x:Name="SourceStatusText" Text="—" Style="{StaticResource PillWarningText}"/>
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,14,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="78"/>
+                            <ColumnDefinition Width="118"/>
+                            <ColumnDefinition Width="96"/>
+                            <ColumnDefinition Width="84"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="الصنف" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"/>
+                        <TextBlock Grid.Column="1" Text="سعر الوحدة" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="العدد" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="الإجمالي" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"
+                                   HorizontalAlignment="Center"/>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="SourceItemsPanel"/>
+                    </ScrollViewer>
+
+                    <UniformGrid Grid.Row="3" Columns="3" Margin="0,10,0,0">
+                        <Border Style="{StaticResource CardTight}" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="اللي هيفضل على الطاولة" Style="{StaticResource KpiLabelText}"/>
+                                <TextBlock x:Name="RemainingTotalText" Text="—" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardTight}" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="عدد الأصناف المتبقية" Style="{StaticResource KpiLabelText}"/>
+                                <TextBlock x:Name="RemainingCountText" Text="—" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardTight}">
+                            <StackPanel>
+                                <TextBlock Text="إجمالي الطلب الأصلي" Style="{StaticResource KpiLabelText}"/>
+                                <TextBlock x:Name="OriginalTotalText" Text="—" FontSize="20" FontWeight="Bold"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                </Grid>
+            </Border>
+
+            <!-- Transferred area -->
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18" Margin="0,0,14,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="المنطقة المنقولة" Style="{StaticResource SectionTitleText}"/>
+                            <TextBlock Text="اللي هنا بس هو اللي هيتنقل" FontSize="11"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
+                        </StackPanel>
+                        <Border x:Name="TrayStatePill" Grid.Column="1" Style="{StaticResource Pill}" VerticalAlignment="Top">
+                            <TextBlock x:Name="TrayStateText" Text="فاضية" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock Grid.Row="1" x:Name="TrayCountText" Text="0 أصناف — 0 وحدات" FontSize="11"
+                               Foreground="{StaticResource TextMutedBrush}" Margin="0,14,0,8"/>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="TransferItemsPanel"/>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="3" Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}"
+                            BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,12,0,0">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="قيمة اللي هينتقل" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="MovedValueText" Grid.Column="1" Text="0.00 ج.م" FontSize="13" FontWeight="SemiBold"/>
+                            </Grid>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="TrayRemainingLabel" Text="اللي هيفضل على الطاولة" FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TrayRemainingText" Grid.Column="1" Text="0.00 ج.م" FontSize="13" FontWeight="SemiBold"/>
+                            </Grid>
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,10,0,10"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="الطاولة المستقبلة" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Bottom"/>
+                                <TextBlock x:Name="TargetLabelText" Grid.Column="1" Text="تتحدد بعد «نقل»" FontSize="12"
+                                           Foreground="{StaticResource TextMutedBrush}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Actions -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="تنفيذ النقل" Style="{StaticResource SectionTitleText}"/>
+                    <TextBlock Grid.Row="1" Text="دوس «نقل» عشان تختار الطاولة اللي هتستقبل الأصناف"
+                               FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+                    <Button x:Name="TransferButton" Grid.Row="2" Content="نقل" Style="{StaticResource PrimaryButton}"
+                            Height="40" Margin="0,14,0,0" Click="Transfer_Click"/>
+                    <Button Grid.Row="3" Content="تفريغ المنطقة" Style="{StaticResource SecondaryButton}"
+                            Height="38" Margin="0,8,0,0" Click="ClearTray_Click"/>
+                    <Button Grid.Row="4" Content="إلغاء" Style="{StaticResource DangerButton}"
+                            Height="38" Margin="0,8,0,0" Click="Back_Click"/>
+
+                    <StackPanel Grid.Row="5" VerticalAlignment="Bottom">
+                        <Border Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningBrush}"
+                                BorderThickness="1" CornerRadius="11" Padding="10,9" Margin="0,14,0,0">
+                            <TextBlock Text="الأصناف اللي بتتنقل بتتشال من الطلب الأصلي وتتحسب على الطاولة الجديدة، والإجمالي بيتحدث في الطلبين."
+                                       FontSize="10.5" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap"/>
+                        </Border>
+                        <TextBlock x:Name="MetaText" Text="—" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"
+                                   TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ===================== Destination picker ===================== -->
+        <Grid x:Name="TablePickerLayer" Grid.RowSpan="2" Visibility="Collapsed" Background="#D906090B">
+            <Border Width="780" Style="{StaticResource Card}" BorderBrush="{StaticResource BorderBrushStrong}"
+                    Padding="22,20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="اختار الطاولة اللي هينتقل لها الطلب" FontSize="18" FontWeight="Bold"/>
+                            <TextBlock Text="الطاولات المتاحة بس اللي بتظهر هنا — اللي فيها طلبات مش بتظهر"
+                                       FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,6,0,0"/>
+                        </StackPanel>
+                        <Border Grid.Column="1" Style="{StaticResource PillAccent}" VerticalAlignment="Top">
+                            <TextBlock x:Name="PickerSourceText" Text="من الطاولة —" FontSize="11"
+                                       Foreground="{StaticResource AccentBrush}"/>
+                        </Border>
+                    </Grid>
+
+                    <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrushSoft}"
+                            BorderThickness="1" CornerRadius="11" Padding="12,10" Margin="0,16,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="اللي هينتقل" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PickerSummaryText" Grid.Column="1" Text="—" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+                        <UniformGrid x:Name="TargetTablesPanel" Columns="3"/>
+                    </ScrollViewer>
+
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="بعد ما تختار الطاولة، النقل بيتم فورًا والأصناف بتتشال من الطلب الأصلي."
+                                   FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="إلغاء" Style="{StaticResource GhostButton}" Height="34"
+                                Padding="16,0" Click="ClosePicker_Click"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>
