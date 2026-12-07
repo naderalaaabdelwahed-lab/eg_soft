@@ -1087,11 +1087,9 @@ public partial class SalesPage : Page
             };
             if (win.ShowDialog() == true && itemPick.SelectedItem is CartItem selected && int.TryParse(qty.Text, out var quantity))
             {
-                var product = _products.FirstOrDefault(p => p.Name == selected.Name);
-                if (product is null) { MessageBox.Show("تعذر تحديد المنتج في المنيو."); return; }
-                HttpResponseMessage response;
-                if (action == "delete-item")
-                    response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/remove", new { productId = product.Id, quantity });
+                HttpResponseMessage response = await ApiSession.Client.PostAsJsonAsync(
+                    $"api/pos/orders/{sourceOrder.OrderId}/items/remove",
+                    new { productId = selected.ProductId, quantity });
 
                 if (response.IsSuccessStatusCode)
                 {
