@@ -659,8 +659,11 @@ public partial class SalesPage : Page
 
     private void RemoteOrdersSearch_TextChanged(object sender, TextChangedEventArgs e) => RenderRemoteOrders();
 
-    private void NewRemoteOrder_Click(object sender, RoutedEventArgs e)
+    private async void NewRemoteOrder_Click(object sender, RoutedEventArgs e)
     {
+        if (_orderMode == "الدليفري" && !await ShowDeliveryCustomerDialogAsync())
+            return;
+
         _editingOrderId = null;
         _editingOrderNumber = null;
         _selectedRemoteOrder = null;
@@ -669,14 +672,143 @@ public partial class SalesPage : Page
         _discountAmount = 0;
         _discountInputValue = 0;
         _deliveryFee = 0;
-        if (DeliveryCustomerBox is not null) DeliveryCustomerBox.Clear();
-        if (DeliveryPhoneBox is not null) DeliveryPhoneBox.Clear();
-        if (DeliveryAddressBox is not null) DeliveryAddressBox.Clear();
+        if (_orderMode != "الدليفري")
+        {
+            if (DeliveryCustomerBox is not null) DeliveryCustomerBox.Clear();
+            if (DeliveryPhoneBox is not null) DeliveryPhoneBox.Clear();
+            if (DeliveryAddressBox is not null) DeliveryAddressBox.Clear();
+        }
         if (DeliveryFeeBox is not null) DeliveryFeeBox.Text = "0";
         CheckoutButton.Content = "تسجيل الطلب";
         OrderNumberText.Text = $"#{_nextOrderNumber:0000}";
         UpdateOrderMode();
         UpdateCart();
+    }
+
+    private sealed class DeliveryCustomerDto
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public List<DeliveryAddressDto> Addresses { get; set; } = [];
+    }
+
+    private sealed class DeliveryAddressDto
+    {
+        public Guid Id { get; set; }
+        public string Address { get; set; } = string.Empty;
+    }
+
+    private async Task<bool> ShowDeliveryCustomerDialogAsync()
+    {
+        var phoneBox = new TextBox { Height = 40, FontSize = 16, Padding = new Thickness(9), FlowDirection = FlowDirection.LeftToRight };
+        var nameBox = new TextBox { Height = 40, FontSize = 15, Padding = new Thickness(9) };
+        var addressPicker = new ComboBox { Height = 40, FontSize = 14, IsEditable = false, DisplayMemberPath = "Address" };
+        var addressBox = new TextBox { Height = 72, FontSize = 14, Padding = new Thickness(9), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), Margin = new Thickness(0, 4, 0, 8), Text = "أدخل رقم الهاتف للبحث عن العميل المحفوظ." };
+        DeliveryCustomerDto? customer = null;
+
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(new TextBlock { Text = "بيانات عميل الدليفري", FontSize = 21, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 59)), Margin = new Thickness(0, 0, 0, 14) });
+        void AddField(string label, Control control)
+        {
+            panel.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(57, 70, 92)), Margin = new Thickness(0, 7, 0, 4) });
+            panel.Children.Add(control);
+        }
+        AddField("رقم موبايل العميل *", phoneBox);
+        panel.Children.Add(status);
+        AddField("اسم العميل *", nameBox);
+        AddField("اختيار عنوان محفوظ", addressPicker);
+        AddField("العنوان المختار / عنوان جديد *", addressBox);
+
+        addressPicker.SelectionChanged += (_, _) =>
+        {
+            if (addressPicker.SelectedItem is DeliveryAddressDto selected)
+                addressBox.Text = selected.Address;
+        };
+
+        async Task LookupCustomerAsync()
+        {
+            var phone = phoneBox.Text.Trim();
+            if (phone.Length < 7) { customer = null; addressPicker.ItemsSource = null; status.Text = "أدخل رقم هاتف صحيحًا للبحث."; return; }
+            try
+            {
+                using var response = await ApiSession.Client.GetAsync("api/pos/customers/by-phone/" + Uri.EscapeDataString(phone));
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    customer = null; addressPicker.ItemsSource = null; nameBox.Clear(); addressBox.Clear();
+                    status.Text = "عميل جديد — أدخل الاسم والعنوان ثم اضغط حفظ بيانات العميل.";
+                    return;
+                }
+                response.EnsureSuccessStatusCode();
+                customer = await response.Content.ReadFromJsonAsync<DeliveryCustomerDto>();
+                nameBox.Text = customer?.Name ?? string.Empty;
+                addressPicker.ItemsSource = customer?.Addresses ?? [];
+                if (customer?.Addresses.Count > 0)
+                {
+                    addressPicker.SelectedIndex = 0;
+                    status.Text = $"تم العثور على العميل — لديه {customer.Addresses.Count} عنوان محفوظ.";
+                }
+                else status.Text = "تم العثور على العميل، أضف عنوان التوصيل.";
+            }
+            catch (Exception ex) { status.Text = "تعذر البحث عن العميل: " + ex.Message; }
+        }
+        phoneBox.LostFocus += async (_, _) => await LookupCustomerAsync();
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
+        var save = CreateHallDialogButton("حفظ بيانات العميل والعنوان");
+        var continueButton = CreateHallDialogButton("متابعة للمنيو");
+        var cancel = CreateHallDialogButton("إلغاء", false);
+        save.MinWidth = 190; continueButton.MinWidth = 145; cancel.MinWidth = 90;
+        footer.Children.Add(save); footer.Children.Add(continueButton); footer.Children.Add(cancel);
+        panel.Children.Add(footer);
+
+        var dialog = CreateHallActionDialog("عميل الدليفري", panel, 540, 650);
+        save.Click += async (_, _) =>
+        {
+            var phone = phoneBox.Text.Trim();
+            var name = nameBox.Text.Trim();
+            var address = addressBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(phone) || phone.Length < 7 || string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(address))
+            {
+                MessageBox.Show("رقم الهاتف والاسم والعنوان حقول إجبارية.", "بيانات العميل", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            try
+            {
+                var response = await ApiSession.Client.PostAsJsonAsync("api/pos/customers",
+                    new { name, phone, address });
+                if (!response.IsSuccessStatusCode)
+                {
+                    MessageBox.Show("تعذر حفظ بيانات العميل: " + await response.Content.ReadAsStringAsync());
+                    return;
+                }
+                customer = await response.Content.ReadFromJsonAsync<DeliveryCustomerDto>();
+                addressPicker.ItemsSource = customer?.Addresses ?? [];
+                if (customer?.Addresses.Count > 0)
+                    addressPicker.SelectedItem = customer.Addresses.FirstOrDefault(a => a.Address == address);
+                status.Text = "تم حفظ بيانات العميل والعنوان بنجاح.";
+                MessageBox.Show("تم حفظ بيانات العميل والعنوان. يمكنك اختيار أي عنوان محفوظ عند الطلب القادم.");
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر حفظ بيانات العميل: " + ex.Message); }
+        };
+        continueButton.Click += (_, _) =>
+        {
+            var phone = phoneBox.Text.Trim();
+            var name = nameBox.Text.Trim();
+            var address = addressBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(phone) || phone.Length < 7 || string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(address))
+            {
+                MessageBox.Show("لازم تدخل رقم الهاتف والاسم وتختار عنوانًا أو تكتبه.");
+                return;
+            }
+            DeliveryCustomerBox.Text = name;
+            DeliveryPhoneBox.Text = phone;
+            DeliveryAddressBox.Text = address;
+            dialog.DialogResult = true;
+        };
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        return dialog.ShowDialog() == true;
     }
 
     private void BackToRemoteOrders_Click(object sender, RoutedEventArgs e)
