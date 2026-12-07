@@ -1324,12 +1324,91 @@ public partial class SalesPage : Page
             if (dialog.ShowDialog() != true) return;
 
             var chosenItems = quantities.Where(x => x.Value > 0).ToList();
-            var deleteSummary = string.Join("، ", chosenItems.Select(x => $"{x.Value} × {x.Key.Name}"));
-            if (!ShowHallConfirmation(
-                "تأكيد حذف الأصناف",
-                $"سيتم حذف: {deleteSummary} من فاتورة طاولة {_selectedHallTable.TableNumber}. لا يمكن التراجع عن الحذف. هل تريد المتابعة؟",
-                "تأكيد الحذف",
-                true)) return;
+
+            // Final review: show the exact items and quantities in a clear table before deletion.
+            var reviewContent = new StackPanel { Margin = new Thickness(6) };
+            reviewContent.Children.Add(new TextBlock
+            {
+                Text = $"مراجعة الحذف — طاولة {_selectedHallTable.TableNumber} ({_selectedHallTable.AreaName})",
+                FontSize = 18,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
+                Margin = new Thickness(4, 0, 4, 12)
+            });
+            var reviewGrid = new Grid();
+            reviewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            reviewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
+            reviewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
+            reviewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
+            reviewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var headers = new[] { "الصنف", "الكمية", "سعر الوحدة", "الإجمالي" };
+            for (var col = 0; col < headers.Length; col++)
+            {
+                var header = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(235, 242, 255)),
+                    Padding = new Thickness(9),
+                    Child = new TextBlock { Text = headers[col], FontWeight = FontWeights.Bold, FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(36, 87, 197)), TextAlignment = TextAlignment.Center }
+                };
+                Grid.SetRow(header, 0); Grid.SetColumn(header, col); reviewGrid.Children.Add(header);
+            }
+            decimal deletionTotal = 0m;
+            for (var index = 0; index < chosenItems.Count; index++)
+            {
+                var pair = chosenItems[index];
+                var lineTotal = pair.Key.Price * pair.Value;
+                deletionTotal += lineTotal;
+                reviewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var values = new[] { pair.Key.Name, pair.Value.ToString(), pair.Key.Price.ToString("N2") + " ج.م", lineTotal.ToString("N2") + " ج.م" };
+                for (var col = 0; col < values.Length; col++)
+                {
+                    var cell = new Border
+                    {
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                        BorderThickness = new Thickness(0, 0, 1, 1),
+                        Background = index % 2 == 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(248, 250, 253)),
+                        Padding = new Thickness(9),
+                        Child = new TextBlock { Text = values[col], FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(51, 65, 85)), TextAlignment = col == 0 ? TextAlignment.Right : TextAlignment.Center, TextWrapping = TextWrapping.Wrap }
+                    };
+                    Grid.SetRow(cell, index + 1); Grid.SetColumn(cell, col); reviewGrid.Children.Add(cell);
+                }
+            }
+            reviewContent.Children.Add(new Border
+            {
+                BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Child = new ScrollViewer { Content = reviewGrid, MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
+            });
+            reviewContent.Children.Add(new TextBlock
+            {
+                Text = $"إجمالي قيمة الأصناف المحددة للحذف: {deletionTotal:N2} ج.م",
+                FontSize = 16,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28)),
+                Margin = new Thickness(4, 12, 4, 8)
+            });
+            reviewContent.Children.Add(new TextBlock
+            {
+                Text = "لا يمكن التراجع عن الحذف. هل تريد تأكيد حذف الأصناف الموضحة بالجدول؟",
+                FontSize = 13,
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(4, 0, 4, 8)
+            });
+            var reviewFooter = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            var confirmDelete = CreateHallDialogButton("تأكيد الحذف");
+            var backDelete = CreateHallDialogButton("رجوع", false);
+            confirmDelete.Background = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            confirmDelete.BorderBrush = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            confirmDelete.MinWidth = 155; confirmDelete.MinHeight = 48;
+            backDelete.MinWidth = 120; backDelete.MinHeight = 48;
+            reviewFooter.Children.Add(confirmDelete); reviewFooter.Children.Add(backDelete);
+            reviewContent.Children.Add(reviewFooter);
+            var reviewDialog = CreateHallActionDialog("تأكيد حذف الأصناف", reviewContent, 700, 520);
+            confirmDelete.Click += (_, _) => reviewDialog.DialogResult = true;
+            backDelete.Click += (_, _) => reviewDialog.DialogResult = false;
+            if (reviewDialog.ShowDialog() != true) return;
 
             try
             {
