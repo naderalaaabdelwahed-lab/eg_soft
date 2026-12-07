@@ -10,7 +10,7 @@ namespace EGPOS.API;
 /// for it first so an API running against a database without the migration keeps
 /// working instead of failing.
 /// </summary>
-public static class PosOperationsEndpoints
+internal static class PosOperationsEndpoints
 {
     public static void MapPosOperations(
         this WebApplication app,

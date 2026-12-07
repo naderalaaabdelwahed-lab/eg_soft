@@ -10,7 +10,7 @@ namespace EGPOS.Desktop.Theme;
 public static class Palette
 {
     public static Brush Get(string key, Color fallback)
-        => Application.Current?.TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
+        => System.Windows.Application.Current?.TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
 
     public static Brush AppBg => Get("AppBgBrush", Color.FromRgb(0x14, 0x18, 0x1B));
     public static Brush Surface => Get("SurfaceBrush", Color.FromRgb(0x1E, 0x24, 0x29));
