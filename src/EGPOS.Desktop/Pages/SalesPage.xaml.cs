@@ -685,6 +685,13 @@ public partial class SalesPage : Page
         UpdateCart();
     }
 
+    private sealed class DeliveryCustomerSearchDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string Display => $"{Name} — {Phone}";
+    }
+
     private sealed class DeliveryCustomerDto
     {
         public Guid Id { get; set; }
@@ -702,11 +709,15 @@ public partial class SalesPage : Page
     private async Task<bool> ShowDeliveryCustomerDialogAsync()
     {
         var phoneBox = new TextBox { Height = 40, FontSize = 16, Padding = new Thickness(9), FlowDirection = FlowDirection.LeftToRight };
+        var customerSuggestions = new ComboBox { Height = 38, FontSize = 14, IsEditable = false, DisplayMemberPath = "Display", Visibility = Visibility.Collapsed, MaxDropDownHeight = 190 };
         var nameBox = new TextBox { Height = 40, FontSize = 15, Padding = new Thickness(9) };
         var addressPicker = new ComboBox { Height = 40, FontSize = 14, IsEditable = false, DisplayMemberPath = "Address" };
         var addressBox = new TextBox { Height = 72, FontSize = 14, Padding = new Thickness(9), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
-        var status = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), Margin = new Thickness(0, 4, 0, 8), Text = "أدخل رقم الهاتف للبحث عن العميل المحفوظ." };
+        var status = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), Margin = new Thickness(0, 4, 0, 8), Text = "اكتب رقم الموبايل وستظهر اقتراحات العملاء أثناء الكتابة." };
         DeliveryCustomerDto? customer = null;
+        CancellationTokenSource? searchCancellation = null;
+        bool selectingSuggestion = false;
+        var suggestionsLabel = new TextBlock { Text = "العملاء المطابقون", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), Margin = new Thickness(0, 3, 0, 2), Visibility = Visibility.Collapsed };
 
         var panel = new StackPanel { Margin = new Thickness(22) };
         panel.Children.Add(new TextBlock { Text = "بيانات عميل الدليفري", FontSize = 21, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 59)), Margin = new Thickness(0, 0, 0, 14) });
@@ -716,6 +727,8 @@ public partial class SalesPage : Page
             panel.Children.Add(control);
         }
         AddField("رقم موبايل العميل *", phoneBox);
+        panel.Children.Add(suggestionsLabel);
+        panel.Children.Add(customerSuggestions);
         panel.Children.Add(status);
         AddField("اسم العميل *", nameBox);
         AddField("اختيار عنوان محفوظ", addressPicker);
@@ -753,7 +766,59 @@ public partial class SalesPage : Page
             }
             catch (Exception ex) { status.Text = "تعذر البحث عن العميل: " + ex.Message; }
         }
-        phoneBox.LostFocus += async (_, _) => await LookupCustomerAsync();
+        async Task SearchCustomersAsync(string query, CancellationToken token)
+        {
+            try
+            {
+                await Task.Delay(250, token);
+                using var response = await ApiSession.Client.GetAsync("api/pos/customers/search?phone=" + Uri.EscapeDataString(query), token);
+                response.EnsureSuccessStatusCode();
+                var matches = await response.Content.ReadFromJsonAsync<List<DeliveryCustomerSearchDto>>(cancellationToken: token) ?? [];
+                if (token.IsCancellationRequested) return;
+                customerSuggestions.ItemsSource = matches;
+                customerSuggestions.Visibility = matches.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                suggestionsLabel.Visibility = matches.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (matches.Count > 0) status.Text = "اختار العميل من القائمة أو أكمل كتابة الرقم.";
+                else status.Text = query.Length >= 3 ? "لا توجد أرقام محفوظة مطابقة — يمكنك تسجيل عميل جديد." : "اكتب 3 أرقام على الأقل لعرض العملاء.";
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { if (!token.IsCancellationRequested) status.Text = "تعذر البحث: " + ex.Message; }
+        }
+
+        phoneBox.TextChanged += (_, _) =>
+        {
+            if (selectingSuggestion) return;
+            searchCancellation?.Cancel();
+            searchCancellation?.Dispose();
+            searchCancellation = new CancellationTokenSource();
+            var query = phoneBox.Text.Trim();
+            customer = null;
+            nameBox.Clear();
+            addressBox.Clear();
+            addressPicker.ItemsSource = null;
+            customerSuggestions.ItemsSource = null;
+            customerSuggestions.Visibility = Visibility.Collapsed;
+            suggestionsLabel.Visibility = Visibility.Collapsed;
+            if (query.Length >= 3) _ = SearchCustomersAsync(query, searchCancellation.Token);
+            else status.Text = "اكتب 3 أرقام على الأقل لعرض العملاء.";
+        };
+
+        customerSuggestions.SelectionChanged += async (_, _) =>
+        {
+            if (customerSuggestions.SelectedItem is not DeliveryCustomerSearchDto selected) return;
+            selectingSuggestion = true;
+            phoneBox.Text = selected.Phone;
+            selectingSuggestion = false;
+            customerSuggestions.Visibility = Visibility.Collapsed;
+            suggestionsLabel.Visibility = Visibility.Collapsed;
+            await LookupCustomerAsync();
+        };
+
+        phoneBox.LostFocus += async (_, _) =>
+        {
+            if (!string.IsNullOrWhiteSpace(phoneBox.Text) && customer is null && phoneBox.Text.Trim().Length >= 7)
+                await LookupCustomerAsync();
+        };
 
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
         var save = CreateHallDialogButton("حفظ بيانات العميل والعنوان");
