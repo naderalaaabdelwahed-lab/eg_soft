@@ -792,8 +792,11 @@ public partial class SalesPage : Page
             }
             catch (Exception ex) { MessageBox.Show("تعذر حفظ بيانات العميل: " + ex.Message); }
         };
-        continueButton.Click += (_, _) =>
+        continueButton.Click += async (_, _) =>
         {
+            if (customer is null && string.IsNullOrWhiteSpace(nameBox.Text) && string.IsNullOrWhiteSpace(addressBox.Text))
+                await LookupCustomerAsync();
+
             var phone = phoneBox.Text.Trim();
             var name = nameBox.Text.Trim();
             var address = addressBox.Text.Trim();
@@ -802,10 +805,20 @@ public partial class SalesPage : Page
                 MessageBox.Show("لازم تدخل رقم الهاتف والاسم وتختار عنوانًا أو تكتبه.");
                 return;
             }
-            DeliveryCustomerBox.Text = name;
-            DeliveryPhoneBox.Text = phone;
-            DeliveryAddressBox.Text = address;
-            dialog.DialogResult = true;
+            try
+            {
+                var saveResponse = await ApiSession.Client.PostAsJsonAsync("api/pos/customers", new { name, phone, address });
+                if (!saveResponse.IsSuccessStatusCode)
+                {
+                    MessageBox.Show("تعذر حفظ بيانات العميل قبل فتح الطلب: " + await saveResponse.Content.ReadAsStringAsync());
+                    return;
+                }
+                DeliveryCustomerBox.Text = name;
+                DeliveryPhoneBox.Text = phone;
+                DeliveryAddressBox.Text = address;
+                dialog.DialogResult = true;
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر حفظ بيانات العميل: " + ex.Message); }
         };
         cancel.Click += (_, _) => dialog.DialogResult = false;
         return dialog.ShowDialog() == true;
