@@ -35,7 +35,7 @@
    <Border Grid.Column="0" Background="White" CornerRadius="13" Padding="16" Margin="0,0,8,0" BorderBrush="#E5E9F0" BorderThickness="1">
     <DockPanel LastChildFill="True">
      <Button x:Name="BackToRemoteOrdersButton" DockPanel.Dock="Top" Content="العودة للطلبات" Click="BackToRemoteOrders_Click" Visibility="Collapsed" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
-     <Button DockPanel.Dock="Top" Content="العودة للصالة" Click="BackToHall_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
+     <Button x:Name="BackToHallButton" DockPanel.Dock="Top" Content="العودة للصالة" Click="BackToHall_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
      <Button DockPanel.Dock="Top" Content="إنهاء والعودة للإدارة الشاملة" Click="Management_Click" Background="#2457C5" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,18"/>
      <StackPanel VerticalAlignment="Top">
       <TextBlock Text="عدد الطاولات النشطة" FontSize="15" FontWeight="Bold" Foreground="#17243B" TextWrapping="Wrap"/>
