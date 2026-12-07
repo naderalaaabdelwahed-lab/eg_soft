@@ -150,6 +150,24 @@ await using (var schemaCommand = new NpgsqlCommand("""
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_pos_payments_order ON public.pos_payments(order_id,created_at DESC);
+        CREATE TABLE IF NOT EXISTS public.pos_customers (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+      branch_id uuid NOT NULL REFERENCES public.branches(id) ON DELETE CASCADE,
+      phone varchar(40) NOT NULL,
+      customer_name varchar(160) NOT NULL CHECK (length(trim(customer_name)) > 0),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE(organization_id,branch_id,phone)
+    );
+    CREATE TABLE IF NOT EXISTS public.pos_customer_addresses (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      customer_id uuid NOT NULL REFERENCES public.pos_customers(id) ON DELETE CASCADE,
+      address varchar(500) NOT NULL CHECK (length(trim(address)) > 0),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE(customer_id,address)
+    );
+    CREATE INDEX IF NOT EXISTS idx_pos_customers_phone ON public.pos_customers(organization_id,branch_id,phone);
     """, schemaConnection))
 {
     await schemaCommand.ExecuteNonQueryAsync();
@@ -575,6 +593,80 @@ app.MapGet("/api/dining/tables", async (
     return Results.Ok(tables);
 });
 
+
+app.MapGet("/api/pos/customers/by-phone/{phone}", async (string phone, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    phone = phone.Trim();
+    if (phone.Length < 7 || phone.Length > 40) return Results.BadRequest(new { message = "رقم الهاتف غير صحيح." });
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    Guid customerId; string name;
+    await using (var customerCommand = new NpgsqlCommand("SELECT id, customer_name FROM public.pos_customers WHERE organization_id=@org AND branch_id=@branch AND phone=@phone", connection))
+    {
+        customerCommand.Parameters.AddWithValue("org", context.OrganizationId);
+        customerCommand.Parameters.AddWithValue("branch", context.BranchId);
+        customerCommand.Parameters.AddWithValue("phone", phone);
+        await using var reader = await customerCommand.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        customerId = reader.GetGuid(0); name = reader.GetString(1);
+    }
+    var addresses = new List<object>();
+    await using (var addressCommand = new NpgsqlCommand("SELECT id,address FROM public.pos_customer_addresses WHERE customer_id=@customer ORDER BY created_at", connection))
+    {
+        addressCommand.Parameters.AddWithValue("customer", customerId);
+        await using var reader = await addressCommand.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) addresses.Add(new { id = reader.GetGuid(0), address = reader.GetString(1) });
+    }
+    return Results.Ok(new { id = customerId, name, phone, addresses });
+});
+
+app.MapPost("/api/pos/customers", async (PosCustomerInput input, HttpRequest request, IHttpClientFactory clients, NpgsqlDataSource dataSource, CancellationToken ct) =>
+{
+    var context = await ResolveUserContextAsync(request, clients, dataSource, supabaseAnonKey, "pos.access", ct);
+    if (context is null) return HasBearerToken(request) ? Results.Forbid() : Results.Unauthorized();
+    var name = input.Name?.Trim(); var phone = input.Phone?.Trim(); var address = input.Address?.Trim();
+    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone) || phone.Length < 7 || phone.Length > 40 || string.IsNullOrWhiteSpace(address))
+        return Results.BadRequest(new { message = "الاسم ورقم الهاتف والعنوان حقول إجبارية." });
+    if (name.Length > 160 || address.Length > 500)
+        return Results.BadRequest(new { message = "الاسم أو العنوان أطول من الحد المسموح." });
+    await using var connection = await dataSource.OpenConnectionAsync(ct);
+    await using var tx = await connection.BeginTransactionAsync(ct);
+    Guid customerId;
+    await using (var upsert = new NpgsqlCommand("""
+        INSERT INTO public.pos_customers(organization_id,branch_id,phone,customer_name)
+        VALUES(@org,@branch,@phone,@name)
+        ON CONFLICT(organization_id,branch_id,phone)
+        DO UPDATE SET customer_name=EXCLUDED.customer_name,updated_at=now()
+        RETURNING id
+        """, connection, tx))
+    {
+        upsert.Parameters.AddWithValue("org", context.OrganizationId);
+        upsert.Parameters.AddWithValue("branch", context.BranchId);
+        upsert.Parameters.AddWithValue("phone", phone);
+        upsert.Parameters.AddWithValue("name", name);
+        customerId = (Guid)(await upsert.ExecuteScalarAsync(ct))!;
+    }
+    await using (var addAddress = new NpgsqlCommand("""
+        INSERT INTO public.pos_customer_addresses(customer_id,address)
+        VALUES(@customer,@address)
+        ON CONFLICT(customer_id,address) DO NOTHING
+        """, connection, tx))
+    {
+        addAddress.Parameters.AddWithValue("customer", customerId);
+        addAddress.Parameters.AddWithValue("address", address);
+        await addAddress.ExecuteNonQueryAsync(ct);
+    }
+    await tx.CommitAsync(ct);
+    var addresses = new List<object>();
+    await using (var addressCommand = new NpgsqlCommand("SELECT id,address FROM public.pos_customer_addresses WHERE customer_id=@customer ORDER BY created_at", connection))
+    {
+        addressCommand.Parameters.AddWithValue("customer", customerId);
+        await using var reader = await addressCommand.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) addresses.Add(new { id = reader.GetGuid(0), address = reader.GetString(1) });
+    }
+    return Results.Ok(new { id = customerId, name, phone, addresses });
+});
 
 app.MapGet("/api/pos/orders", async (HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct) =>
 {
@@ -1426,6 +1518,7 @@ sealed record UnitInput(string Name,string Abbreviation,string UnitType,short De
 sealed record MenuCategoryInput(string Name,string? Description,int SortOrder=0,bool IsActive=true,Guid? PrepStationId=null);
 sealed record PosOrderItemInput(Guid ProductId,int Quantity,string? Note=null);
 sealed record PosOrderInput(string OrderType,Guid? TableId,decimal Discount,decimal DeliveryFee,string? Notes,List<PosOrderItemInput> Items);
+sealed record PosCustomerInput(string? Name, string? Phone, string? Address);
 sealed record PosCloseInput(bool AssumePaid, decimal ReceivedAmount, string? PaymentMethod);
 sealed record PosMoveTableInput(Guid TargetTableId);
 sealed record PosMergeInput(Guid TargetTableId, Guid SourceTableId);
