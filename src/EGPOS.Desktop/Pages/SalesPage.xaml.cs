@@ -852,6 +852,91 @@ public partial class SalesPage : Page
         return dialog.ShowDialog() == true ? selected : null;
     }
 
+    private async Task TransferSelectedItemsAsync()
+    {
+        if (_selectedHallTable is null) return;
+        var sourceOrder = GetActiveOrderForTable(_selectedHallTable);
+        if (sourceOrder?.OrderId is null) { MessageBox.Show("لا يوجد طلب مفتوح على الطاولة الحالية."); return; }
+        var items = GetCurrentTableItems(_selectedHallTable);
+        if (items.Count == 0) { MessageBox.Show("الفاتورة لا تحتوي أصنافًا."); return; }
+
+        var quantities = items.ToDictionary(item => item, _ => 0);
+        var summaryPanel = new StackPanel();
+        var totalSelected = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(36,87,197)), Margin = new Thickness(4,8,4,8) };
+        void RefreshSummary()
+        {
+            summaryPanel.Children.Clear();
+            var chosen = quantities.Where(x => x.Value > 0).ToList();
+            totalSelected.Text = chosen.Count == 0 ? "لم يتم اختيار أصناف للنقل بعد" : $"الأصناف المختارة: {chosen.Count} — إجمالي الكمية: {chosen.Sum(x => x.Value)}";
+            if (chosen.Count == 0)
+            {
+                summaryPanel.Children.Add(new TextBlock { Text = "الأصناف التي تختارها ستظهر هنا. الطاولات لن تظهر إلا بعد الضغط على «نقل».", Foreground = new SolidColorBrush(Color.FromRgb(100,116,139)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8) });
+                return;
+            }
+            foreach (var pair in chosen)
+            {
+                var row = new Grid { Margin = new Thickness(4,3,4,3) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1,GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var label = new TextBlock { Text = $"{pair.Value} × {pair.Key.Name}", FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+                var remove = CreateHallDialogButton("إزالة", false); remove.MinWidth = 72; remove.MinHeight = 30; remove.Margin = new Thickness(8,0,0,0);
+                remove.Click += (_,_) => { quantities[pair.Key] = 0; RefreshSummary(); };
+                Grid.SetColumn(label,0); Grid.SetColumn(remove,1); row.Children.Add(label); row.Children.Add(remove); summaryPanel.Children.Add(row);
+            }
+        }
+
+        var list = new StackPanel();
+        foreach (var item in items)
+        {
+            var row = new Grid { Margin = new Thickness(4,5,4,5), Background = new SolidColorBrush(Color.FromRgb(248,250,253)) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1,GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12,8,8,8) };
+            details.Children.Add(new TextBlock { Text = item.Name, FontSize = 16, FontWeight = FontWeights.SemiBold });
+            details.Children.Add(new TextBlock { Text = $"الموجود: {item.Quantity} | سعر الوحدة: {item.Price:N2} ج.م", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(100,116,139)) });
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8) };
+            var minus = CreateHallDialogButton("−", false); minus.MinWidth = 42; minus.Margin = new Thickness(3); minus.FontSize = 19;
+            var amount = new TextBlock { Text = "0", Width = 34, FontSize = 18, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var plus = CreateHallDialogButton("+"); plus.MinWidth = 42; plus.Margin = new Thickness(3); plus.FontSize = 19;
+            minus.Click += (_,_) => { if (quantities[item] > 0) quantities[item]--; amount.Text = quantities[item].ToString(); RefreshSummary(); };
+            plus.Click += (_,_) => { if (quantities[item] < item.Quantity) quantities[item]++; amount.Text = quantities[item].ToString(); RefreshSummary(); };
+            controls.Children.Add(minus); controls.Children.Add(amount); controls.Children.Add(plus);
+            Grid.SetColumn(details,0); Grid.SetColumn(controls,1); row.Children.Add(details); row.Children.Add(controls); list.Children.Add(row);
+        }
+
+        var content = new StackPanel { Margin = new Thickness(4) };
+        content.Children.Add(new TextBlock { Text = $"الطلب الحالي — طاولة {_selectedHallTable.TableNumber} ({_selectedHallTable.AreaName})", FontSize = 18, FontWeight = FontWeights.Bold, Margin = new Thickness(4,0,4,12) });
+        content.Children.Add(new TextBlock { Text = "حدد الكمية المطلوب نقلها من كل صنف. الكمية المتبقية ستظل في الطلب الحالي.", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(100,116,139)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4,0,4,8) });
+        content.Children.Add(new ScrollViewer { Content = list, MaxHeight = 250, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        content.Children.Add(new TextBlock { Text = "الأصناف المختارة للنقل", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(4,12,4,4) });
+        content.Children.Add(totalSelected);
+        content.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(248,250,253)), BorderBrush = new SolidColorBrush(Color.FromRgb(226,232,240)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(8), Child = summaryPanel });
+        RefreshSummary();
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var move = CreateHallDialogButton("نقل"); var cancel = CreateHallDialogButton("إلغاء", false);
+        move.MinWidth = 130; cancel.MinWidth = 100; footer.Children.Add(move); footer.Children.Add(cancel); content.Children.Add(footer);
+        var selectionDialog = CreateHallActionDialog("نقل أصناف من الطلب", content, 760, 700);
+        move.Click += (_,_) => { if (quantities.Values.All(q => q == 0)) { MessageBox.Show("اختار كمية صنف واحد على الأقل."); return; } selectionDialog.DialogResult = true; };
+        cancel.Click += (_,_) => selectionDialog.DialogResult = false;
+        if (selectionDialog.ShowDialog() != true) return;
+
+        // Destination tables are intentionally shown only after pressing the Move button.
+        var target = SelectHallTableDialog("اختيار الطاولة المستقبلة", "اختار الطاولة التي ستُنقل إليها الأصناف المحددة ثم اضغط تأكيد الاختيار.", _diningTables.Where(t => t.Id != _selectedHallTable.Id));
+        if (target is null) return;
+        var selectedItems = quantities.Where(x => x.Value > 0).Select(x => new { productId = x.Key.ProductId, quantity = x.Value }).ToList();
+        var movedSummary = string.Join("، ", quantities.Where(x => x.Value > 0).Select(x => $"{x.Value} × {x.Key.Name}"));
+        if (MessageBox.Show($"سيتم نقل {movedSummary} من طاولة {_selectedHallTable.TableNumber} إلى طاولة {target.TableNumber} ({target.AreaName}). هل تريد المتابعة؟", "تأكيد نقل الأصناف", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            var response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/move-batch", new { targetTableId = target.Id, items = selectedItems });
+            if (!response.IsSuccessStatusCode) { MessageBox.Show("تعذر نقل الأصناف: " + await response.Content.ReadAsStringAsync()); return; }
+            _tableCarts.Remove(_selectedHallTable.Id); await LoadDatabaseOrdersAsync(); await RefreshTablesCountAsync(); RenderHallTables();
+            MessageBox.Show($"تم نقل الأصناف بنجاح إلى طاولة {target.TableNumber}.", "نقل الأصناف", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) { MessageBox.Show("تعذر الاتصال بالخادم: " + ex.Message); }
+    }
+
     private async Task CashPaymentAsync()
     {
         if (_selectedHallTable is null) return;
@@ -937,7 +1022,12 @@ public partial class SalesPage : Page
             }
             return;
         }
-        if (action is "delete-item" or "move-item")
+        if (action == "move-item")
+        {
+            await TransferSelectedItemsAsync();
+            return;
+        }
+        if (action == "delete-item")
         {
             var sourceOrder = GetActiveOrderForTable(_selectedHallTable);
             if (sourceOrder?.OrderId is null) { MessageBox.Show("لا يوجد طلب مفتوح على الطاولة الحالية."); return; }
@@ -1002,14 +1092,7 @@ public partial class SalesPage : Page
                 HttpResponseMessage response;
                 if (action == "delete-item")
                     response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/remove", new { productId = product.Id, quantity });
-                else
-                {
-                    var target = SelectHallTableDialog("اختيار الطاولة المستقبلة", "حدد الطاولة التي تريد نقل الصنف إليها، ثم اضغط «تأكيد الاختيار»", _diningTables.Where(t => t.Id != _selectedHallTable.Id));
-                    if (target is null) return;
-                    if (MessageBox.Show($"نقل {quantity} من «{selected.Name}» إلى طاولة {target.TableNumber} — {target.AreaName}؟",
-                        "تأكيد نقل الصنف", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-                    response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/move", new { productId = product.Id, quantity, targetTableId = target.Id });
-                }
+
                 if (response.IsSuccessStatusCode)
                 {
                     _tableCarts.Remove(_selectedHallTable.Id);
