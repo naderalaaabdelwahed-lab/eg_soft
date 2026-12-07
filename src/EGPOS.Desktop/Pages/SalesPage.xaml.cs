@@ -22,7 +22,7 @@ public partial class SalesPage : Page
 
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
     private sealed record PosOrderItemRequest(Guid ProductId, int Quantity);
-    private sealed class DbOrderDto { public Guid Id {get;set;} public Guid? TableId {get;set;} public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
+    private sealed class DbOrderDto { public Guid Id {get;set;} public Guid? TableId {get;set;} public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public decimal Discount {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
     private sealed class DbOrderItemDto { public string Name {get;set;}=""; public decimal Quantity {get;set;} public decimal Price {get;set;} }
     private sealed class SalesSummaryDto { public decimal Total {get;set;} public long Orders {get;set;} public decimal DeliveryFees {get;set;} public long Cancelled {get;set;} }
 
@@ -388,7 +388,7 @@ public partial class SalesPage : Page
         var address = DeliveryAddressBox?.Text?.Trim();
         if (_orderMode == "الدليفري" && (string.IsNullOrWhiteSpace(customerName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(address))) { MessageBox.Show("الدليفري يتطلب اسم العميل ورقم الهاتف والعنوان."); return; }
         var orderNotes = string.Join(" | ", new[]{customerName,phone,address}.Where(s=>!string.IsNullOrWhiteSpace(s))) + string.Join(" ", _cart.Where(i=>!string.IsNullOrWhiteSpace(i.Note)).Select(i=>$"[{i.Name}: {i.Note}]"));
-        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, 0, _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList());
+        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, _discountAmount, _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList());
         try { var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders",payload); if(!response.IsSuccessStatusCode){MessageBox.Show("فشل حفظ الطلب في قاعدة البيانات. لم يتم تسجيله.","خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;} }
         catch(Exception ex){MessageBox.Show("فشل حفظ الطلب: "+ex.Message,"خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;}
         var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
@@ -409,7 +409,7 @@ public partial class SalesPage : Page
             if(saved is not null) foreach(var o in saved) {
                 var type=o.OrderType=="dine_in"?"صالة":o.OrderType=="delivery"?"دليفري":"تيك أواي";
                 var customer=o.OrderType=="dine_in"&&!string.IsNullOrWhiteSpace(o.TableNumber)?$"طاولة {o.TableNumber}":o.Notes?.Split("|").FirstOrDefault()?.Trim()??"—";
-                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=0,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
+                _orders.Add(new OrderListRow { Number=$"#{o.Number:0000}",OrderId=o.Id,TableId=o.TableId,Type=type,Customer=customer,Total=o.Total.ToString("N2")+" ج.م",Status=o.Status,CreatedAt=o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=o.CreatedAt.ToLocalTime(),Discount=o.Discount,DeliveryFee=o.DeliveryFee,Payment="—",Items=o.Items.Select(i=>(i.Name,Convert.ToInt32(i.Quantity),i.Price)).ToList() });
             }
             _nextOrderNumber=_orders.Count==0?1:_orders.Max(o=>int.TryParse(o.Number.TrimStart("#"),out var n)?n:0)+1;
             RefreshOrdersView();
