@@ -734,6 +734,8 @@ public partial class SalesPage : Page
 
     private Window CreateHallActionDialog(string title, UIElement content, double width, double height)
     {
+        var workAreaHeight = SystemParameters.WorkArea.Height;
+        var maxDialogHeight = Math.Max(360, workAreaHeight * 0.88);
         var card = new Border
         {
             Background = Brushes.White,
@@ -743,19 +745,25 @@ public partial class SalesPage : Page
             BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
             BorderThickness = new Thickness(1)
         };
+        var scroll = new ScrollViewer
+        {
+            Content = card,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            MaxHeight = maxDialogHeight - 55
+        };
         return new Window
         {
             Title = title,
             Width = width,
-            Height = height,
-            MinWidth = width,
-            MinHeight = height,
-            MaxWidth = width,
-            MaxHeight = height,
+            MinWidth = Math.Min(width, SystemParameters.WorkArea.Width * 0.85),
+            MaxWidth = Math.Min(width, SystemParameters.WorkArea.Width * 0.92),
+            SizeToContent = SizeToContent.Height,
+            MaxHeight = maxDialogHeight,
             Owner = Window.GetWindow(this),
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             WindowStyle = WindowStyle.SingleBorderWindow,
-            ResizeMode = ResizeMode.NoResize,
+            ResizeMode = ResizeMode.CanResize,
             ShowInTaskbar = false,
             Background = new SolidColorBrush(Color.FromRgb(242, 245, 250)),
             FlowDirection = FlowDirection.RightToLeft,
@@ -765,7 +773,7 @@ public partial class SalesPage : Page
             {
                 Background = new SolidColorBrush(Color.FromRgb(242, 245, 250)),
                 Padding = new Thickness(14),
-                Child = card
+                Child = scroll
             }
         };
     }
@@ -1122,7 +1130,7 @@ public partial class SalesPage : Page
         cancel.MinWidth = 110; cancel.MinHeight = 46;
         footer.Children.Add(confirm); footer.Children.Add(cancel);
         panel.Children.Add(footer);
-        var dialog = CreateHallActionDialog(title, panel, 480, 250);
+        var dialog = CreateHallActionDialog(title, panel, 540, 320);
         confirm.Click += (_, _) => dialog.DialogResult = true;
         cancel.Click += (_, _) => dialog.DialogResult = false;
         return dialog.ShowDialog() == true;
