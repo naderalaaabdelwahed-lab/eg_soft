@@ -940,11 +940,90 @@ public partial class SalesPage : Page
         // Destination tables are intentionally shown only after pressing the Move button.
         var target = SelectHallTableDialog("اختيار الطاولة المستقبلة", "اختار الطاولة التي ستُنقل إليها الأصناف المحددة ثم اضغط تأكيد الاختيار.", _diningTables.Where(t => t.Id != _selectedHallTable.Id));
         if (target is null) return;
-        var selectedItems = quantities.Where(x => x.Value > 0).Select(x => new { productId = x.Key.ProductId, quantity = x.Value }).ToList();
-        var movedSummary = string.Join("، ", quantities.Where(x => x.Value > 0).Select(x => $"{x.Value} × {x.Key.Name}"));
-        if (!ShowHallConfirmation("تأكيد نقل الأصناف",
-            $"سيتم نقل {movedSummary} من طاولة {_selectedHallTable.TableNumber} إلى طاولة {target.TableNumber} ({target.AreaName}). هل تريد المتابعة؟",
-            "تأكيد النقل")) return;
+        var chosenForTransfer = quantities.Where(x => x.Value > 0).ToList();
+        var selectedItems = chosenForTransfer.Select(x => new { productId = x.Key.ProductId, quantity = x.Value }).ToList();
+
+        // Transfer confirmation uses an itemized table, matching the delete confirmation layout.
+        var review = new StackPanel { Margin = new Thickness(6) };
+        review.Children.Add(new TextBlock
+        {
+            Text = $"مراجعة نقل الأصناف — من طاولة {_selectedHallTable.TableNumber} إلى طاولة {target.TableNumber}",
+            FontSize = 18,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
+            Margin = new Thickness(4, 0, 4, 12)
+        });
+        review.Children.Add(new TextBlock
+        {
+            Text = $"المنطقة المستقبلة: {target.AreaName}",
+            FontSize = 13,
+            Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+            Margin = new Thickness(4, 0, 4, 10)
+        });
+        var transferGrid = new Grid();
+        transferGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        transferGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
+        transferGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+        transferGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+        var headers = new[] { "الصنف", "الكمية", "سعر الوحدة", "الإجمالي" };
+        transferGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (var col = 0; col < headers.Length; col++)
+        {
+            var cell = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(235, 242, 255)),
+                Padding = new Thickness(9),
+                Child = new TextBlock { Text = headers[col], FontWeight = FontWeights.Bold, FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(36, 87, 197)), TextAlignment = TextAlignment.Center }
+            };
+            Grid.SetRow(cell, 0); Grid.SetColumn(cell, col); transferGrid.Children.Add(cell);
+        }
+        decimal transferTotal = 0m;
+        for (var index = 0; index < chosenForTransfer.Count; index++)
+        {
+            var pair = chosenForTransfer[index];
+            var lineTotal = pair.Key.Price * pair.Value;
+            transferTotal += lineTotal;
+            transferGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var values = new[] { pair.Key.Name, pair.Value.ToString(), pair.Key.Price.ToString("N2") + " ج.م", lineTotal.ToString("N2") + " ج.م" };
+            for (var col = 0; col < values.Length; col++)
+            {
+                var cell = new Border
+                {
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                    BorderThickness = new Thickness(0, 0, 1, 1),
+                    Background = index % 2 == 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(248, 250, 253)),
+                    Padding = new Thickness(9),
+                    Child = new TextBlock { Text = values[col], FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(51, 65, 85)), TextAlignment = col == 0 ? TextAlignment.Right : TextAlignment.Center, TextWrapping = TextWrapping.Wrap }
+                };
+                Grid.SetRow(cell, index + 1); Grid.SetColumn(cell, col); transferGrid.Children.Add(cell);
+            }
+        }
+        review.Children.Add(new Border
+        {
+            BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Child = new ScrollViewer { Content = transferGrid, MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
+        });
+        review.Children.Add(new TextBlock
+        {
+            Text = $"إجمالي قيمة الأصناف المنقولة: {transferTotal:N2} ج.م",
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(Color.FromRgb(36, 87, 197)),
+            Margin = new Thickness(4, 12, 4, 8)
+        });
+        var transferFooter = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var confirmTransfer = CreateHallDialogButton("تأكيد النقل");
+        var backTransfer = CreateHallDialogButton("رجوع", false);
+        confirmTransfer.MinWidth = 155; confirmTransfer.MinHeight = 48;
+        backTransfer.MinWidth = 120; backTransfer.MinHeight = 48;
+        transferFooter.Children.Add(confirmTransfer); transferFooter.Children.Add(backTransfer);
+        review.Children.Add(transferFooter);
+        var transferReviewDialog = CreateHallActionDialog("تأكيد نقل الأصناف", review, 700, 520);
+        confirmTransfer.Click += (_, _) => transferReviewDialog.DialogResult = true;
+        backTransfer.Click += (_, _) => transferReviewDialog.DialogResult = false;
+        if (transferReviewDialog.ShowDialog() != true) return;
         try
         {
             var response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{sourceOrder.OrderId}/items/move-batch", new { targetTableId = target.Id, items = selectedItems });
