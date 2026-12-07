@@ -16,7 +16,6 @@ public partial class SalesPage : Page
     }
 
     private readonly List<CartItem> _cart = [];
-    private readonly ObservableCollection<OrderListRow> _orders = [];
     private string _category = "الكل";
     private string _orderMode = "الصالة";
     private string _paymentMode = "نقدي";
@@ -208,12 +207,6 @@ public partial class SalesPage : Page
     }
 
     private void Discount_TextChanged(object sender, TextChangedEventArgs e) => UpdateCart();
-    private void PaidAmount_GotFocus(object sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(PaidAmountTextBox.Text))
-            PaidAmountTextBox.Text = Math.Max(0, GetTotal() - GetDiscount()).ToString("0.##", CultureInfo.CurrentCulture);
-    }
-
     private void PrintHallBill_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: Guid id }) return;
@@ -253,7 +246,7 @@ public partial class SalesPage : Page
         _editingOrderId = order.Id;
         _orderMode = order.Type;
         DiscountTextBox.Text = order.Discount.ToString("0.##", CultureInfo.CurrentCulture);
-        PaidAmountTextBox.Text = order.AmountReceived.ToString("0.##", CultureInfo.CurrentCulture);
+        PaidAmountTextBox.Clear();
         UpdateCart();
         UpdateOrderMode();
         MessageBox.Show($"تم فتح الطلب #{order.Number:0000}. أضف الأصناف الجديدة ثم اضغط إتمام البيع لحفظ التعديل على نفس الطلب.",
@@ -269,7 +262,7 @@ public partial class SalesPage : Page
     private void RefreshOrdersView()
     {
         if (OrdersGrid is null || OrdersSearchBox is null) return;
-        var rows = _savedOrders.Select(order => new OrderListRow { Id = order.Id, Number = $"#{order.Number:0000}", Type = order.Type, Customer = order.Customer, Total = $"{order.Total:N2} ج.م", Status = "مغلق", CreatedAt = order.CreatedAt.ToString("yyyy-MM-dd HH:mm") });
+        var rows = _savedOrders.Select(order => new OrderListRow { Id = order.Id, Number = $"#{order.Number:0000}", Type = order.Type == "الصالة" ? "صالة" : order.Type, Customer = order.Customer, Total = $"{order.Total:N2} ج.م", Status = "مغلق", CreatedAt = order.CreatedAt.ToString("yyyy-MM-dd HH:mm") });
         OrdersGrid.ItemsSource = rows.Where(order =>
             (string.IsNullOrWhiteSpace(OrdersSearchBox.Text) ||
              order.Number.Contains(OrdersSearchBox.Text, StringComparison.CurrentCultureIgnoreCase) ||
