@@ -573,23 +573,8 @@ public partial class SalesPage : Page
 
     private void OrdersGrid_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (OrdersGrid.SelectedItem is not OrderListRow row) return;
-        if (row.Type is "تيك أواي" or "دليفري")
-        {
-            OpenOrderForEditing(row);
-            return;
-        }
-        if (row.Type == "صالة" && row.TableId.HasValue &&
-            row.Status is not ("completed" or "cancelled"))
-        {
-            var table = _diningTables.FirstOrDefault(t => t.Id == row.TableId.Value);
-            if (table is not null && !table.Status.Equals("available", StringComparison.OrdinalIgnoreCase))
-            {
-                OpenOrderForEditing(row);
-                return;
-            }
-        }
-        ShowOrderDetails(row);
+        if (OrdersGrid.SelectedItem is OrderListRow row)
+            ShowOrderDetails(row);
     }
 
     private void OpenOrderForEditing(OrderListRow row)
@@ -889,6 +874,49 @@ public partial class SalesPage : Page
         totals.Children.Add(TotalCell("الإجمالي النهائي", row.TotalAmount.ToString("N2") + " ج.م", true));
         footer.Children.Add(totals);
 
+        var footerActions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var canEdit = row.Type is "تيك أواي" or "دليفري";
+        if (row.Type == "صالة" && row.TableId.HasValue &&
+            row.Status is not ("completed" or "cancelled"))
+        {
+            var table = _diningTables.FirstOrDefault(t => t.Id == row.TableId.Value);
+            canEdit = table is not null &&
+                      !table.Status.Equals("available", StringComparison.OrdinalIgnoreCase);
+        }
+        else if (row.Type == "صالة")
+        {
+            canEdit = false;
+        }
+
+        if (canEdit)
+        {
+            var edit = new Button
+            {
+                Content = "تعديل الطلب",
+                MinWidth = 140,
+                Height = 44,
+                Padding = new Thickness(18, 8, 18, 8),
+                Background = new SolidColorBrush(Color.FromRgb(22, 134, 83)),
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0),
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
+            edit.Click += (_, _) =>
+            {
+                window.Close();
+                OpenOrderForEditing(row);
+            };
+            footerActions.Children.Add(edit);
+        }
+
         var print = new Button
         {
             Content = "طباعة الإيصال",
@@ -904,8 +932,9 @@ public partial class SalesPage : Page
             Margin = new Thickness(12, 0, 0, 0)
         };
         print.Click += (_, _) => PrintReceipt(row);
-        Grid.SetColumn(print, 1);
-        footer.Children.Add(print);
+        footerActions.Children.Add(print);
+        Grid.SetColumn(footerActions, 1);
+        footer.Children.Add(footerActions);
         Grid.SetRow(footer, 3);
         root.Children.Add(footer);
 
