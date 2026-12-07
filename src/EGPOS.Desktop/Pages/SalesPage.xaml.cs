@@ -496,19 +496,254 @@ public partial class SalesPage : Page
 
     private void ShowOrderDetails(OrderListRow row)
     {
-        var panel = new StackPanel { Margin=new Thickness(16) };
-        panel.Children.Add(new TextBlock { Text=$"تفاصيل الطلب {row.Number}", FontSize=20, FontWeight=FontWeights.Bold, Margin=new Thickness(0,0,0,10) });
-        panel.Children.Add(new TextBlock { Text=$"النوع: {row.Type} | {row.Customer}\nالتاريخ: {row.CreatedAt}\nالحالة: {row.Status}\nالدفع: {row.Payment}\nالخصم: {row.Discount:N2} ج.م\nرسوم التوصيل: {row.DeliveryFee:N2} ج.م", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,0,0,12) });
-        var grid=new DataGrid { AutoGenerateColumns=false, IsReadOnly=true, Height=180, ItemsSource=row.Items.Select(i=>new {i.Name,i.Quantity,Price=i.Price.ToString("N2"),Total=(i.Price*i.Quantity).ToString("N2")}).ToList() };
-        grid.Columns.Add(new DataGridTextColumn{Header="الصنف",Binding=new System.Windows.Data.Binding("Name"),Width=2});
-        grid.Columns.Add(new DataGridTextColumn{Header="الكمية",Binding=new System.Windows.Data.Binding("Quantity"),Width=1});
-        grid.Columns.Add(new DataGridTextColumn{Header="السعر",Binding=new System.Windows.Data.Binding("Price"),Width=1});
-        grid.Columns.Add(new DataGridTextColumn{Header="الإجمالي",Binding=new System.Windows.Data.Binding("Total"),Width=1});
-        panel.Children.Add(grid);
-        panel.Children.Add(new TextBlock{Text=$"الإجمالي: {row.Total}",FontSize=18,FontWeight=FontWeights.Bold,Margin=new Thickness(0,12,0,8)});
-        var print=new Button{Content="طباعة الإيصال",Padding=new Thickness(12),Background=new SolidColorBrush(Color.FromRgb(36,87,197)),Foreground=Brushes.White};
-        print.Click+=(_,_)=>PrintReceipt(row); panel.Children.Add(print);
-        new Window{Title="تفاصيل الطلب",Width=650,Height=520,Owner=Window.GetWindow(this),WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=panel}.ShowDialog();
+        var window = new Window
+        {
+            Title = $"تفاصيل الطلب {row.Number}",
+            Width = 820,
+            Height = 700,
+            MinWidth = 720,
+            MinHeight = 620,
+            Owner = Window.GetWindow(this),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStyle = WindowStyle.SingleBorderWindow,
+            ResizeMode = ResizeMode.CanResize,
+            Background = new SolidColorBrush(Color.FromRgb(244, 247, 252)),
+            FlowDirection = FlowDirection.RightToLeft,
+            FontFamily = new System.Windows.Media.FontFamily("Segoe UI")
+        };
+
+        var root = new Grid { Margin = new Thickness(22) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var header = new Border
+        {
+            Background = Brushes.White,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(18),
+            Margin = new Thickness(0, 0, 0, 14),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(229, 234, 243)),
+            BorderThickness = new Thickness(1)
+        };
+        var headerGrid = new Grid();
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var titleStack = new StackPanel();
+        titleStack.Children.Add(new TextBlock
+        {
+            Text = "تفاصيل الطلب",
+            FontSize = 21,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(Color.FromRgb(24, 36, 58))
+        });
+        titleStack.Children.Add(new TextBlock
+        {
+            Text = $"{row.Type}  •  {row.Customer}",
+            FontSize = 12,
+            Foreground = new SolidColorBrush(Color.FromRgb(111, 125, 148)),
+            Margin = new Thickness(0, 5, 0, 0)
+        });
+        headerGrid.Children.Add(titleStack);
+        var numberBadge = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(234, 240, 255)),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 8, 14, 8),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = row.Number,
+                FontSize = 18,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(36, 87, 197))
+            }
+        };
+        Grid.SetColumn(numberBadge, 1);
+        headerGrid.Children.Add(numberBadge);
+        header.Child = headerGrid;
+        root.Children.Add(header);
+
+        var detailsCard = new Border
+        {
+            Background = Brushes.White,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(14),
+            Margin = new Thickness(0, 0, 0, 14),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(229, 234, 243)),
+            BorderThickness = new Thickness(1)
+        };
+        var detailsGrid = new Grid();
+        for (var i = 0; i < 4; i++)
+            detailsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        detailsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        detailsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        UIElement InfoCell(string caption, string value, int column, int rowIndex)
+        {
+            var cell = new StackPanel { Margin = new Thickness(8, 7, 8, 7) };
+            cell.Children.Add(new TextBlock
+            {
+                Text = caption,
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromRgb(128, 140, 160))
+            });
+            cell.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(value) ? "—" : value,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromRgb(39, 52, 74)),
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+            Grid.SetColumn(cell, column);
+            Grid.SetRow(cell, rowIndex);
+            return cell;
+        }
+
+        detailsGrid.Children.Add(InfoCell("التاريخ", row.DateText, 0, 0));
+        detailsGrid.Children.Add(InfoCell("الوقت", row.TimeText, 1, 0));
+        detailsGrid.Children.Add(InfoCell("الحالة", row.Status, 2, 0));
+        detailsGrid.Children.Add(InfoCell("طريقة الدفع", row.Payment == "—" ? "غير محدد" : row.Payment, 3, 0));
+        detailsGrid.Children.Add(InfoCell("المبلغ قبل الخصم", row.SubtotalAmount.ToString("N2") + " ج.م", 0, 1));
+        detailsGrid.Children.Add(InfoCell("الخصم", row.Discount.ToString("N2") + " ج.م", 1, 1));
+        detailsGrid.Children.Add(InfoCell("رسوم التوصيل", row.DeliveryFee.ToString("N2") + " ج.م", 2, 1));
+        detailsGrid.Children.Add(InfoCell("المبلغ المدفوع", row.ReceivedAmount.ToString("N2") + " ج.م", 3, 1));
+        detailsCard.Child = detailsGrid;
+        Grid.SetRow(detailsCard, 1);
+        root.Children.Add(detailsCard);
+
+        var itemsCard = new Border
+        {
+            Background = Brushes.White,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 14),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(229, 234, 243)),
+            BorderThickness = new Thickness(1)
+        };
+        var itemsLayout = new Grid();
+        itemsLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        itemsLayout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        itemsLayout.Children.Add(new TextBlock
+        {
+            Text = "الأصناف",
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(Color.FromRgb(24, 36, 58)),
+            Margin = new Thickness(4, 0, 4, 10)
+        });
+
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            IsReadOnly = true,
+            CanUserAddRows = false,
+            CanUserDeleteRows = false,
+            CanUserResizeRows = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+            HorizontalGridLinesBrush = new SolidColorBrush(Color.FromRgb(235, 239, 245)),
+            Background = Brushes.White,
+            RowBackground = Brushes.White,
+            AlternatingRowBackground = new SolidColorBrush(Color.FromRgb(248, 250, 253)),
+            BorderThickness = new Thickness(0),
+            RowHeight = 42,
+            ColumnHeaderHeight = 40,
+            FontSize = 12,
+            FlowDirection = FlowDirection.RightToLeft,
+            ItemsSource = row.Items.Select(i => new
+            {
+                i.Name,
+                Note = string.IsNullOrWhiteSpace(i.Note) ? "—" : i.Note,
+                i.Quantity,
+                Price = i.Price.ToString("N2") + " ج.م",
+                Total = (i.Price * i.Quantity).ToString("N2") + " ج.م"
+            }).ToList()
+        };
+        grid.ColumnHeaderStyle = new Style(typeof(DataGridColumnHeader))
+        {
+            Setters =
+            {
+                new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(242, 246, 252))),
+                new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(76, 91, 115))),
+                new Setter(Control.FontWeightProperty, FontWeights.SemiBold),
+                new Setter(Control.BorderThicknessProperty, new Thickness(0)),
+                new Setter(Control.PaddingProperty, new Thickness(8, 6, 8, 6)),
+                new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center)
+            }
+        };
+        grid.Columns.Add(new DataGridTextColumn { Header = "الصنف", Binding = new System.Windows.Data.Binding("Name"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "ملاحظات", Binding = new System.Windows.Data.Binding("Note"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "الكمية", Binding = new System.Windows.Data.Binding("Quantity"), Width = new DataGridLength(0.8, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "سعر الوحدة", Binding = new System.Windows.Data.Binding("Price"), Width = new DataGridLength(1.2, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "الإجمالي", Binding = new System.Windows.Data.Binding("Total"), Width = new DataGridLength(1.2, DataGridLengthUnitType.Star) });
+        Grid.SetRow(grid, 1);
+        itemsLayout.Children.Add(grid);
+        itemsCard.Child = itemsLayout;
+        Grid.SetRow(itemsCard, 2);
+        root.Children.Add(itemsCard);
+
+        var footer = new Grid();
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var totals = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        Border TotalCell(string caption, string value, bool emphasize = false)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock
+            {
+                Text = caption,
+                FontSize = 10,
+                Foreground = new SolidColorBrush(Color.FromRgb(125, 137, 157))
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = value,
+                FontSize = emphasize ? 19 : 14,
+                FontWeight = FontWeights.Bold,
+                Foreground = emphasize
+                    ? new SolidColorBrush(Color.FromRgb(36, 87, 197))
+                    : new SolidColorBrush(Color.FromRgb(39, 52, 74)),
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+            return new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(248, 250, 253)),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 0, 8, 0),
+                Child = stack
+            };
+        }
+
+        totals.Children.Add(TotalCell("الباقي", row.ChangeAmount.ToString("N2") + " ج.م"));
+        totals.Children.Add(TotalCell("الإجمالي النهائي", row.TotalAmount.ToString("N2") + " ج.م", true));
+        footer.Children.Add(totals);
+
+        var print = new Button
+        {
+            Content = "طباعة الإيصال",
+            MinWidth = 150,
+            Height = 44,
+            Padding = new Thickness(18, 8, 18, 8),
+            Background = new SolidColorBrush(Color.FromRgb(36, 87, 197)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Margin = new Thickness(12, 0, 0, 0)
+        };
+        print.Click += (_, _) => PrintReceipt(row);
+        Grid.SetColumn(print, 1);
+        footer.Children.Add(print);
+        Grid.SetRow(footer, 3);
+        root.Children.Add(footer);
+
+        window.Content = root;
+        window.ShowDialog();
     }
 
     private void PrintReceipt(OrderListRow row)
