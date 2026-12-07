@@ -863,5 +863,5 @@ public partial class SalesPage : Page
         }
     }
 
-    private void HallCash_Click(object sender, RoutedEventArgs e) => HallAction_Click(sender, e);
+
 }
