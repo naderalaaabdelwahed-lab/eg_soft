@@ -22,9 +22,9 @@ public partial class SalesPage : Page
     }
 
     private sealed record PosOrderRequest(string OrderType, Guid? TableId, decimal Discount, decimal DeliveryFee, string? Notes, List<PosOrderItemRequest> Items);
-    private sealed record PosOrderItemRequest(Guid ProductId, int Quantity);
+    private sealed record PosOrderItemRequest(Guid ProductId, int Quantity, string? Note = null);
     private sealed class DbOrderDto { public Guid Id {get;set;} public Guid? TableId {get;set;} public long Number {get;set;} public string OrderType {get;set;}=""; public string Status {get;set;}=""; public string? Notes {get;set;} public decimal Total {get;set;} public decimal Discount {get;set;} public DateTime CreatedAt {get;set;} public string TableNumber {get;set;}=""; public decimal DeliveryFee {get;set;} public List<DbOrderItemDto> Items {get;set;}=[]; }
-    private sealed class DbOrderItemDto { public string Name {get;set;}=""; public decimal Quantity {get;set;} public decimal Price {get;set;} }
+    private sealed class DbOrderItemDto { public string Name {get;set;}=""; public decimal Quantity {get;set;} public decimal Price {get;set;} public string? Note {get;set;} }
     private sealed class SalesSummaryDto { public decimal Total {get;set;} public long Orders {get;set;} public decimal DeliveryFees {get;set;} public long Cancelled {get;set;} }
 
     private sealed class ProductDto
@@ -316,7 +316,8 @@ public partial class SalesPage : Page
     private void Product_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: ProductDto product }) return;
-        var existing = _cart.FirstOrDefault(x => x.ProductId == product.Id);
+        var separateLine = SeparateCartLinesCheck?.IsChecked == true;
+        var existing = separateLine ? null : _cart.FirstOrDefault(x => x.ProductId == product.Id && string.IsNullOrWhiteSpace(x.Note));
         if (existing is null) _cart.Add(new CartItem(product.Id, product.Name, product.SalePrice));
         else existing.Quantity++;
         SaveSelectedTableCart();
@@ -432,7 +433,7 @@ public partial class SalesPage : Page
         var address = DeliveryAddressBox?.Text?.Trim();
         if (_orderMode == "الدليفري" && (string.IsNullOrWhiteSpace(customerName) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(address))) { MessageBox.Show("الدليفري يتطلب اسم العميل ورقم الهاتف والعنوان."); return; }
         var orderNotes = string.Join(" | ", new[]{customerName,phone,address}.Where(s=>!string.IsNullOrWhiteSpace(s))) + string.Join(" ", _cart.Where(i=>!string.IsNullOrWhiteSpace(i.Note)).Select(i=>$"[{i.Name}: {i.Note}]"));
-        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, _discountAmount, _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity)).ToList());
+        var payload = new PosOrderRequest(orderType, _orderMode == "الصالة" ? _selectedHallTable?.Id : null, _discountAmount, _orderMode == "الدليفري" ? _deliveryFee : 0, orderNotes, _cart.Select(i => new PosOrderItemRequest(i.ProductId,i.Quantity,i.Note)).ToList());
         try { var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders",payload); if(!response.IsSuccessStatusCode){MessageBox.Show("فشل حفظ الطلب في قاعدة البيانات. لم يتم تسجيله.","خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;} }
         catch(Exception ex){MessageBox.Show("فشل حفظ الطلب: "+ex.Message,"خطأ",MessageBoxButton.OK,MessageBoxImage.Error);return;}
         var row = new OrderListRow { Number = $"#{_nextOrderNumber++:0000}", Type=_orderMode, Customer=_orderMode=="الدليفري"?(DeliveryCustomerBox?.Text??"عميل دليفري"):_selectedHallTable is null?"—":$"طاولة {_selectedHallTable.TableNumber}", Total=GetTotal().ToString("N2")+" ج.م", Status="مفتوح", CreatedAt=DateTime.Now.ToString("dd/MM/yyyy HH:mm"),CreatedAtLocal=DateTime.Now,Discount=_discountAmount,DeliveryFee=_orderMode=="الدليفري"?_deliveryFee:0,Payment=_paymentMode,Items=_cart.Select(i=>(i.Name,i.Quantity,i.Price)).ToList()};
@@ -601,7 +602,7 @@ public partial class SalesPage : Page
             {
                 var version = _tableSaveVersion;
                 var tableId = _selectedHallTable.Id;
-                var snapshot = _cart.Select(i => new PosOrderItemRequest(i.ProductId, i.Quantity)).ToList();
+                var snapshot = _cart.Select(i => new PosOrderItemRequest(i.ProductId, i.Quantity, i.Note)).ToList();
                 var payload = new PosOrderRequest("dine_in", tableId, _discountAmount, 0, null, snapshot);
                 using var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders", payload);
                 if (!response.IsSuccessStatusCode)
@@ -673,7 +674,7 @@ public partial class SalesPage : Page
     {
         var order=_orders.FirstOrDefault(o=>o.Type=="صالة"&&o.TableId==table.Id&&(o.Status=="open"||o.Status=="held"||o.Status=="sent"||o.Status=="preparing"||o.Status=="ready"));
         if(order is null)return [];
-        return order.Items.Select(i=>{var product=_products.FirstOrDefault(p=>p.Name==i.Name);return new CartItem(product?.Id??Guid.Empty,i.Name,i.Price){Quantity=i.Quantity};}).ToList();
+        return order.Items.Select(i=>{var product=_products.FirstOrDefault(p=>p.Name==i.Name);return new CartItem(product?.Id??Guid.Empty,i.Name,i.Price){Quantity=i.Quantity,Note=i.Note??string.Empty};}).ToList();
     }
     private void HallTable_Click(object sender, RoutedEventArgs e)
     {
@@ -682,7 +683,7 @@ public partial class SalesPage : Page
         _selectedHallTable = table;
         _cart.Clear();
         if (_tableCarts.TryGetValue(table.Id, out var saved) && saved.Count > 0)
-            _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
+            _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity, Note = x.Note }));
         else _cart.AddRange(GetSavedHallOrderCart(table));
         RenderHallTables();
     }
@@ -708,7 +709,7 @@ public partial class SalesPage : Page
         _orderMode = "الصالة";
         _cart.Clear();
         if (_tableCarts.TryGetValue(_selectedHallTable!.Id, out var saved) && saved.Count > 0)
-            _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }));
+            _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity, Note = x.Note }));
         else _cart.AddRange(GetSavedHallOrderCart(_selectedHallTable));
         UpdateCart();
         UpdateOrderMode();
