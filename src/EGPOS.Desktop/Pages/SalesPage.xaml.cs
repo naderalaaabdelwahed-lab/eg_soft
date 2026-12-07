@@ -577,7 +577,7 @@ public partial class SalesPage : Page
             return;
         }
         if (row.Type == "صالة" && row.TableId.HasValue &&
-            row.Status is not ("completed" or "served" or "cancelled"))
+            row.Status is not ("completed" or "cancelled"))
         {
             var table = _diningTables.FirstOrDefault(t => t.Id == row.TableId.Value);
             if (table is not null && !table.Status.Equals("available", StringComparison.OrdinalIgnoreCase))
