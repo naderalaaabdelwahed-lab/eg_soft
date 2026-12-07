@@ -594,7 +594,7 @@ app.MapGet("/api/pos/orders", async (HttpRequest request,IHttpClientFactory clie
     """,connection);
     command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);
     var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);
-    while(await reader.ReadAsync(ct))rows.Add(new {id=reader.GetGuid(0),tableId=reader.IsDBNull(1)?(Guid?)null:reader.GetGuid(1),number=reader.GetInt64(2),orderType=reader.GetString(3),status=reader.GetString(4),notes=reader.IsDBNull(5)?null:reader.GetString(5),subtotal=reader.GetDecimal(6),discount=reader.GetDecimal(7),total=reader.GetDecimal(8),createdAt=reader.GetDateTime(9),tableNumber=reader.GetString(10),deliveryFee=reader.GetDecimal(11),items=JsonDocument.Parse(reader.GetString(12)).RootElement.Clone(),subtotal=reader.GetDecimal(6),receivedAmount=reader.GetDecimal(14),changeAmount=reader.GetDecimal(15)});
+    while(await reader.ReadAsync(ct))rows.Add(new {id=reader.GetGuid(0),tableId=reader.IsDBNull(1)?(Guid?)null:reader.GetGuid(1),number=reader.GetInt64(2),orderType=reader.GetString(3),status=reader.GetString(4),notes=reader.IsDBNull(5)?null:reader.GetString(5),subtotal=reader.GetDecimal(6),discount=reader.GetDecimal(7),total=reader.GetDecimal(8),createdAt=reader.GetDateTime(9),tableNumber=reader.GetString(10),deliveryFee=reader.GetDecimal(11),items=JsonDocument.Parse(reader.GetString(12)).RootElement.Clone(),receivedAmount=reader.GetDecimal(14),changeAmount=reader.GetDecimal(15)});
     return Results.Ok(rows);
 });
 app.MapGet("/api/pos/sales-summary", async (DateTime? from,DateTime? to,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct) =>
