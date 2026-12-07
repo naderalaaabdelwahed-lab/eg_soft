@@ -649,7 +649,7 @@ app.MapPut("/api/pos/orders/{id:guid}", async (Guid id, PosOrderInput input, Htt
 
     if (orderType == "dine_in")
     {
-        if (tableId is null || status is "completed" or "served")
+        if (tableId is null || status == "completed")
             return Results.BadRequest(new { message = "لا يمكن تعديل طلب الصالة بعد إغلاق الطاولة." });
 
         await using var tableCheck = new NpgsqlCommand("""
