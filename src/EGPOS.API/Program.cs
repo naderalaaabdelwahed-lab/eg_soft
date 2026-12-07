@@ -684,7 +684,7 @@ app.MapPost("/api/pos/orders/merge", async (PosMergeInput input, HttpRequest req
     }
     await using (var items = new NpgsqlCommand("UPDATE public.order_items SET order_id=@target WHERE order_id=@source", connection, tx))
     { items.Parameters.AddWithValue("target", targetOrder); items.Parameters.AddWithValue("source", sourceOrder); await items.ExecuteNonQueryAsync(ct); }
-    await using (var recalc = new NpgsqlCommand("UPDATE public.orders SET subtotal=(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@target),total_amount=(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@target)-discount_amount WHERE id=@target", connection, tx))
+    await using (var recalc = new NpgsqlCommand("UPDATE public.orders SET subtotal=(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@target),discount_amount=discount_amount+(SELECT discount_amount FROM public.orders WHERE id=@source),total_amount=(SELECT COALESCE(SUM(line_total),0) FROM public.order_items WHERE order_id=@target)-(discount_amount+(SELECT discount_amount FROM public.orders WHERE id=@source)) WHERE id=@target", connection, tx))
     { recalc.Parameters.AddWithValue("target", targetOrder); await recalc.ExecuteNonQueryAsync(ct); }
     await using (var remove = new NpgsqlCommand("DELETE FROM public.orders WHERE id=@source", connection, tx))
     { remove.Parameters.AddWithValue("source", sourceOrder); await remove.ExecuteNonQueryAsync(ct); }
