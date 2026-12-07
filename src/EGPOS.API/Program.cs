@@ -604,13 +604,13 @@ app.MapGet("/api/pos/customers/search", async (string phone, HttpRequest request
     await using var command = new NpgsqlCommand("""
         SELECT customer_name, phone
         FROM public.pos_customers
-        WHERE organization_id=@org AND branch_id=@branch AND phone LIKE @prefix
+        WHERE organization_id=@org AND branch_id=@branch AND phone LIKE @pattern
         ORDER BY phone
         LIMIT 10
         """, connection);
     command.Parameters.AddWithValue("org", context.OrganizationId);
     command.Parameters.AddWithValue("branch", context.BranchId);
-    command.Parameters.AddWithValue("prefix", phone + "%");
+    command.Parameters.AddWithValue("pattern", "%" + phone + "%");
     var matches = new List<object>();
     await using var reader = await command.ExecuteReaderAsync(ct);
     while (await reader.ReadAsync(ct))
