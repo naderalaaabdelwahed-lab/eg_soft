@@ -501,11 +501,13 @@ public partial class SalesPage : Page
         }
 
         var wasEditing = _editingOrderId.HasValue;
+        var wasRemoteOrder = _remoteOrderEntry;
+        var savedRemoteMode = _orderMode;
         var row = new OrderListRow
         {
             Number = _editingOrderNumber ?? $"#{_nextOrderNumber:0000}",
             Type = _orderMode,
-            Customer = _orderMode == "الدليفري" ? (customerName ?? "عميل دليفري") : _selectedHallTable is null ? "—" : $"طاولة {_selectedHallTable.TableNumber}",
+            Customer = _orderMode is "الدليفري" or "التيك أواي" ? (customerName ?? "—") : _selectedHallTable is null ? "—" : $"طاولة {_selectedHallTable.TableNumber}",
             Total = GetTotal().ToString("N2") + " ج.م",
             TotalAmount = GetTotal(),
             Status = wasEditing ? "تم تحديث الطلب" : "مفتوح",
@@ -536,6 +538,15 @@ public partial class SalesPage : Page
         UpdateCart();
         await RefreshTablesCountAsync();
         if (_orderMode == "الصالة") BackToHall_Click(sender, e);
+        else if (wasRemoteOrder)
+        {
+            _orderMode = savedRemoteMode;
+            _remoteOrderEntry = false;
+            UpdateOrderMode();
+            await LoadDatabaseOrdersAsync();
+            _selectedRemoteOrder = _orders.Where(o => o.Type == savedRemoteMode).OrderByDescending(o => o.CreatedAtLocal).FirstOrDefault();
+            RenderRemoteOrders();
+        }
         else
         {
             _orderMode = "الكل";
