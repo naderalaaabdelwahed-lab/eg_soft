@@ -942,28 +942,107 @@ public partial class SalesPage : Page
         if (_selectedHallTable is null) return;
         var order = GetActiveOrderForTable(_selectedHallTable);
         if (order is null) { MessageBox.Show("لا يوجد طلب مفتوح على الطاولة."); return; }
-        var total = decimal.TryParse(order.Total.Replace("ج.م", "").Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out var t) ? t : 0m;
-        var amount = new TextBox { Text = total.ToString("0.00"), Padding = new Thickness(8), FontSize = 18 };
-        var change = new TextBlock { Text = "الباقي: 0.00 ج.م", Margin = new Thickness(0, 10, 0, 0), FontWeight = FontWeights.Bold };
+
+        var items = GetCurrentTableItems(_selectedHallTable);
+        var total = decimal.TryParse(order.Total.Replace("ج.م", "").Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out var parsedTotal) ? parsedTotal : 0m;
+        var amount = new TextBox
+        {
+            Text = total.ToString("0.00"),
+            Padding = new Thickness(10),
+            FontSize = 20,
+            Height = 48,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        var change = new TextBlock
+        {
+            Text = $"الباقي: 0.00 ج.م",
+            Margin = new Thickness(0, 8, 0, 0),
+            FontSize = 17,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(Color.FromRgb(22, 134, 83))
+        };
         amount.TextChanged += (_, _) =>
         {
             if (decimal.TryParse(amount.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var paid))
                 change.Text = $"الباقي: {Math.Max(0, paid-total):N2} ج.م";
             else change.Text = "أدخل مبلغًا صحيحًا";
         };
-        var panel = new StackPanel { Margin = new Thickness(18) };
-        panel.Children.Add(new TextBlock { Text = $"إجمالي الفاتورة: {total:N2} ج.م", FontWeight = FontWeights.Bold });
-        panel.Children.Add(new TextBlock { Text = "المبلغ المستلم", Margin = new Thickness(0, 12, 0, 4) });
-        panel.Children.Add(amount); panel.Children.Add(change);
-        var ok = new Button { Content = "تأكيد السداد", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 14, 0, 0), Background = new SolidColorBrush(Color.FromRgb(22, 134, 83)), Foreground = Brushes.White };
-        var dialog = CreateHallActionDialog("سداد نقدي", panel, 390, 300);
-        ok.Click += async (_, _) =>
+
+        var rows = new StackPanel();
+        foreach (var item in items)
+        {
+            var row = new Grid { Margin = new Thickness(4, 7, 4, 7) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var name = new TextBlock
+            {
+                Text = $"{item.Name}  ×  {item.Quantity}",
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var lineTotal = new TextBlock
+            {
+                Text = $"{item.Price * item.Quantity:N2} ج.م",
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
+            Grid.SetColumn(name, 0); Grid.SetColumn(lineTotal, 1);
+            row.Children.Add(name); row.Children.Add(lineTotal);
+            rows.Children.Add(row);
+            rows.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(226, 232, 240)), Margin = new Thickness(4, 0, 4, 0) });
+        }
+
+        var panel = new StackPanel { Margin = new Thickness(8) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"تفاصيل فاتورة طاولة {_selectedHallTable.TableNumber} — {_selectedHallTable.AreaName}",
+            FontSize = 18,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(4, 0, 4, 12)
+        });
+        panel.Children.Add(new Border
+        {
+            BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10),
+            Child = new ScrollViewer { Content = rows, MaxHeight = 230, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"إجمالي الفاتورة: {total:N2} ج.م",
+            FontSize = 18,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(4, 14, 4, 10),
+            Foreground = new SolidColorBrush(Color.FromRgb(36, 87, 197))
+        });
+        panel.Children.Add(new TextBlock { Text = "المبلغ المستلم", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 4, 4, 6) });
+        panel.Children.Add(amount);
+        panel.Children.Add(change);
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var ok = CreateHallDialogButton("تأكيد السداد");
+        var cancel = CreateHallDialogButton("إلغاء", false);
+        ok.MinWidth = 150;
+        footer.Children.Add(ok);
+        footer.Children.Add(cancel);
+        panel.Children.Add(footer);
+
+        var dialog = CreateHallActionDialog("سداد نقدي", panel, 560, 680);
+        ok.Click += (_, _) =>
         {
             if (!decimal.TryParse(amount.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var paid) || paid < total)
-            { MessageBox.Show("المبلغ المستلم يجب أن يساوي إجمالي الفاتورة أو يزيد عنه."); return; }
+            {
+                MessageBox.Show("المبلغ المستلم يجب أن يساوي إجمالي الفاتورة أو يزيد عنه.");
+                return;
+            }
             dialog.DialogResult = true;
         };
-        panel.Children.Add(ok);
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+
         if (dialog.ShowDialog() == true && decimal.TryParse(amount.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var received))
             await CloseTableOrderAsync(false, received);
     }
