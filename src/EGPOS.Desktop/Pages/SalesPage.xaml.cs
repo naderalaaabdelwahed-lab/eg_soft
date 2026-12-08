@@ -176,19 +176,20 @@ public partial class SalesPage : Page
                 total += savedOrder.TotalAmount;
 
                 // Reflect unsaved edits on the currently selected table immediately.
-                if (_selectedHallTable?.Id == table.Id && _orderMode == "الصالة")
+                if (_tableSaveWorkerRunning && _selectedHallTable?.Id == table.Id && _orderMode == "الصالة")
                 {
                     var liveItems = _hallOrderEntry ? _cart : GetCurrentTableItems(table);
                     if (liveItems.Count > 0)
-                        total += liveItems.Sum(item => item.Price * item.Quantity)
-                                  - savedOrder.SubtotalAmount
-                                  + savedOrder.Discount;
+                    {
+                        var liveTotal = Math.Max(0m, liveItems.Sum(item => item.Price * item.Quantity) - _discountAmount);
+                        total += liveTotal - savedOrder.TotalAmount;
+                    }
                 }
                 continue;
             }
 
             // A new order may be visible in the live cart before its first API save.
-            if (_selectedHallTable?.Id == table.Id && _orderMode == "الصالة")
+            if (_tableSaveWorkerRunning && _selectedHallTable?.Id == table.Id && _orderMode == "الصالة")
             {
                 var liveItems = _hallOrderEntry ? _cart : GetCurrentTableItems(table);
                 if (liveItems.Count > 0)
