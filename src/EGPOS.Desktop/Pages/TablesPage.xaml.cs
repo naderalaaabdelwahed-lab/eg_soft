@@ -138,6 +138,8 @@ public partial class TablesPage : Page
         }
     }
 
+    private void Refresh_Click(object sender, RoutedEventArgs e) => _ = LoadTablesAsync();
+
     private void Table_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: TableDto table }) return;

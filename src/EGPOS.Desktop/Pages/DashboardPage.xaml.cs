@@ -7,7 +7,6 @@ public partial class DashboardPage : Page
 {
     private sealed class DashboardSummaryDto
     {
-        public DashboardSummaryDto() { }
         public decimal SalesToday { get; set; }
         public long InvoiceCount { get; set; }
         public decimal AverageInvoice { get; set; }
@@ -31,19 +30,22 @@ public partial class DashboardPage : Page
             AverageInvoiceValue.Text = $"{summary.AverageInvoice:N2} ج.م";
             ActiveProductsValue.Text = summary.ActiveProducts.ToString("N0");
         }
-        catch (HttpRequestException)
-        {
-            SalesTodayValue.Text = "—";
-            InvoiceCountValue.Text = "—";
-            AverageInvoiceValue.Text = "—";
-            ActiveProductsValue.Text = "—";
-        }
-        catch (TaskCanceledException)
-        {
-            SalesTodayValue.Text = "—";
-            InvoiceCountValue.Text = "—";
-            AverageInvoiceValue.Text = "—";
-            ActiveProductsValue.Text = "—";
-        }
+        catch (HttpRequestException) { ResetSummary(); }
+        catch (TaskCanceledException) { ResetSummary(); }
     }
+
+    private void ResetSummary()
+    {
+        SalesTodayValue.Text = InvoiceCountValue.Text = AverageInvoiceValue.Text = ActiveProductsValue.Text = "—";
+    }
+
+    private void SalesModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new SalesPage());
+    private void TablesModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new DiningManagementPage());
+    private void InventoryModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new InventoryPage());
+    private void PurchasesModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new PurchasesPage());
+    private void InvoicesModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new InvoicesPage());
+    private void ExpensesModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new ExpensesPage());
+    private void MenuModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new MenuManagementPage());
+    private void KitchenModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new KitchenPage());
+    private void ReportsModule_Click(object sender, System.Windows.RoutedEventArgs e) => NavigationService?.Navigate(new ReportsPage());
 }

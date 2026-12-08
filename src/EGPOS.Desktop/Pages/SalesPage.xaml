@@ -12,7 +12,7 @@
   </Style>
   <Style x:Key="ProductButton" TargetType="Button">
    <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#E5EAF2"/><Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="Padding" Value="14"/><Setter Property="Margin" Value="5"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border></ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -34,7 +34,8 @@
   <Grid x:Name="PosWorkspace" Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="235"/><ColumnDefinition Width="1.55*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Background="White" CornerRadius="13" Padding="16" Margin="0,0,8,0" BorderBrush="#E5E9F0" BorderThickness="1">
     <DockPanel LastChildFill="True">
-     <Button DockPanel.Dock="Top" Content="العودة للصالة" Click="BackToHall_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
+     <Button x:Name="BackToRemoteOrdersButton" DockPanel.Dock="Top" Content="العودة للطلبات" Click="BackToRemoteOrders_Click" Visibility="Collapsed" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
+     <Button x:Name="BackToHallButton" DockPanel.Dock="Top" Content="العودة للصالة" Click="BackToHall_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,8"/>
      <Button DockPanel.Dock="Top" Content="إنهاء والعودة للإدارة الشاملة" Click="Management_Click" Background="#2457C5" Foreground="White" FontWeight="Bold" FontSize="13" BorderThickness="0" Padding="12" Margin="0,0,0,18"/>
      <StackPanel VerticalAlignment="Top">
       <TextBlock Text="عدد الطاولات النشطة" FontSize="15" FontWeight="Bold" Foreground="#17243B" TextWrapping="Wrap"/>
@@ -47,11 +48,11 @@
    <Border Grid.Column="1" Background="White" CornerRadius="13" Padding="15" Margin="0,0,8,0" BorderBrush="#E5E9F0" BorderThickness="1">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <Grid Grid.Row="0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
-      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="اختار الأصناف لإضافتها للطلب" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/><TextBlock x:Name="MenuStatusText" Text="جارٍ تحميل المنيو..." FontSize="10" Foreground="#8792A5" Margin="0,5,0,0"/></StackPanel>
+      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="اختار الأصناف لإضافتها للطلب" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/><TextBlock x:Name="MenuStatusText" Text="جارٍ تحميل المنيو..." FontSize="10" Foreground="#8792A5" Margin="0,5,0,0"/><CheckBox x:Name="SeparateCartLinesCheck" Content="سجل منفصل" IsThreeState="False" Margin="0,7,0,0" Foreground="#2457C5" FontWeight="SemiBold" ToolTip="كل ضغطة على الصنف تضيف سطرًا مستقلًا للتعليق عليه بشكل منفصل"/></StackPanel>
       <TextBox x:Name="SearchBox" Grid.Column="1" Height="38" Padding="10" FontSize="12" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged" ToolTip="بحث باسم المنتج"/>
      </Grid>
      <WrapPanel x:Name="CategoryPanel" Grid.Row="1" Margin="0,14,0,10"/>
-     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="ProductsPanel" Columns="3"/></ScrollViewer>
+     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><UniformGrid x:Name="ProductsPanel" Columns="4"/></ScrollViewer>
     </Grid>
    </Border>
    <Border Grid.Column="2" Background="White" CornerRadius="13" Padding="16" Margin="8,0,0,0" BorderBrush="#E5E9F0" BorderThickness="1">
@@ -61,11 +62,85 @@
      <StackPanel Grid.Row="2">
       <Separator Margin="0,6,0,12"/>
       <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="عدد الأصناف" Foreground="#758197"/><TextBlock x:Name="ItemsCountText" Grid.Column="1" Text="0" FontWeight="SemiBold"/></Grid>
+            
+      
+      <TextBlock x:Name="DeliveryFeeText" Text="رسوم التوصيل: 0.00 ج.م" Foreground="#758197" Margin="0,0,0,6"/>
       <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="الإجمالي" FontSize="17" FontWeight="Bold"/><TextBlock x:Name="TotalText" Grid.Column="1" Text="0.00 ج.م" FontSize="20" FontWeight="Bold" Foreground="#2457C5"/></Grid>
+      <StackPanel x:Name="DeliveryDetailsPanel" Visibility="Collapsed" Margin="0,0,0,8">
+       <TextBlock Text="بيانات العميل" FontSize="15" FontWeight="Bold" Foreground="#17243B" Margin="0,0,0,8"/>
+       <TextBlock Text="اسم العميل (اختياري)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,0,0,3"/>
+       <TextBox x:Name="DeliveryCustomerBox" Height="38" Padding="8" ToolTip="اكتب اسم العميل هنا" />
+       <TextBlock Text="رقم الهاتف" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryPhoneBox" Height="38" Padding="8" ToolTip="اكتب رقم هاتف العميل هنا"/>
+       <TextBlock Text="العنوان (للدليفري)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryAddressBox" Height="62" Padding="8" ToolTip="اكتب عنوان التوصيل هنا" TextWrapping="Wrap" AcceptsReturn="True"/>
+       <TextBlock Text="رسوم التوصيل (ج.م)" Foreground="#39465C" FontWeight="SemiBold" Margin="0,8,0,3"/>
+       <TextBox x:Name="DeliveryFeeBox" Height="38" Padding="8" Text="0" ToolTip="رسوم التوصيل بالجنيه المصري" TextChanged="DeliveryFee_TextChanged"/>
+      </StackPanel>
       <TextBlock Text="طريقة الدفع" FontSize="11" Foreground="#758197" Margin="0,8,0,6"/>
       <UniformGrid Columns="3"><Button x:Name="CashButton" Content="نقدي" Tag="نقدي" Click="Payment_Click" Padding="9" Margin="2" Background="#EAF0FF" Foreground="#2457C5" BorderThickness="0"/><Button Content="فيزا" Tag="فيزا" Click="Payment_Click" Padding="9" Margin="2"/><Button Content="محفظة" Tag="محفظة" Click="Payment_Click" Padding="9" Margin="2"/></UniformGrid>
-      <Button Content="إتمام البيع" Click="Checkout_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Padding="13" Margin="0,12,0,0"/>
+      <Button x:Name="CheckoutButton" Content="إتمام البيع" Click="Checkout_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Padding="13" Margin="0,12,0,0"/>
      </StackPanel>
+    </Grid>
+   </Border>
+  </Grid>
+
+  <Grid x:Name="RemoteOrdersWorkspace" Grid.Row="1" Visibility="Collapsed">
+   <Border Background="White" CornerRadius="13" Padding="18" BorderBrush="#E5E9F0" BorderThickness="1">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <Grid Grid.Row="0" Margin="0,0,0,14">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Button Grid.Column="0" Content="طلب جديد +" Click="NewRemoteOrder_Click" Background="#168653" Foreground="White" FontWeight="Bold" BorderThickness="0" Padding="18,12" MinWidth="190"/>
+      <TextBox x:Name="RemoteOrdersSearchBox" Grid.Column="1" Height="40" Margin="14,0" Padding="10" VerticalContentAlignment="Center" TextChanged="RemoteOrdersSearch_TextChanged" ToolTip="ابحث برقم الطلب أو اسم العميل"/>
+      <StackPanel Grid.Column="2" VerticalAlignment="Center"><TextBlock x:Name="RemoteOrdersTitle" Text="طلبات التيك أواي" FontSize="21" FontWeight="Bold" Foreground="#17243B" HorizontalAlignment="Right"/><TextBlock Text="اختر طلبًا لعرض تفاصيله" FontSize="11" Foreground="#8792A5" HorizontalAlignment="Right" Margin="0,4,0,0"/></StackPanel>
+     </Grid>
+     <Border Grid.Row="1" Background="#F5F7FC" BorderBrush="#E5EAF2" BorderThickness="1" CornerRadius="11" Padding="10" Margin="0,0,0,14">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+       <WrapPanel x:Name="RemoteOrderCardsPanel" Orientation="Horizontal"/>
+      </ScrollViewer>
+     </Border>
+     <Border Grid.Row="2" Background="#FBFCFE" BorderBrush="#E5EAF2" BorderThickness="1" CornerRadius="11" Padding="14">
+      <Grid>
+       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <Grid Grid.Row="0" Margin="0,0,0,12">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel><TextBlock x:Name="RemoteSelectedOrderTitle" Text="تفاصيل الطلب" FontSize="19" FontWeight="Bold" Foreground="#17243B"/><TextBlock x:Name="RemoteSelectedOrderMeta" Text="اختر طلبًا من الكروت بالأعلى لعرض التفاصيل" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/></StackPanel>
+        <Border Grid.Column="1" Background="#EAF0FF" CornerRadius="8" Padding="12,7" VerticalAlignment="Center"><TextBlock x:Name="RemoteSelectedOrderStatus" Text="—" Foreground="#2457C5" FontWeight="Bold"/></Border>
+       </Grid>
+       <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
+        <DataGrid x:Name="RemoteOrderItemsGrid" Grid.Column="0" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="38" ColumnHeaderHeight="38" Margin="0,0,12,0">
+         <DataGrid.Columns>
+          <DataGridTextColumn Header="#" Binding="{Binding Index}" Width="55"/>
+          <DataGridTextColumn Header="الصنف" Binding="{Binding Name}" Width="2*"/>
+          <DataGridTextColumn Header="الكمية" Binding="{Binding Quantity}" Width="*"/>
+          <DataGridTextColumn Header="السعر" Binding="{Binding Price}" Width="*"/>
+          <DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width="*"/>
+          <DataGridTextColumn Header="ملاحظات" Binding="{Binding Note}" Width="2*"/>
+         </DataGrid.Columns>
+        </DataGrid>
+        <Border Grid.Column="1" Background="White" BorderBrush="#E5EAF2" BorderThickness="1" CornerRadius="9" Padding="14">
+         <StackPanel>
+          <TextBlock Text="ملخص الطلب" FontSize="16" FontWeight="Bold" Foreground="#17243B" Margin="0,0,0,12"/>
+          <TextBlock Text="رقم الطلب" Foreground="#8792A5" FontSize="11"/><TextBlock x:Name="RemoteOrderNumberText" FontWeight="Bold" FontSize="15" Margin="0,3,0,10"/>
+          <TextBlock Text="التاريخ والوقت" Foreground="#8792A5" FontSize="11"/><TextBlock x:Name="RemoteOrderDateText" FontWeight="SemiBold" Margin="0,3,0,10"/>
+          <TextBlock Text="العميل" Foreground="#8792A5" FontSize="11"/><TextBlock x:Name="RemoteOrderCustomerText" FontWeight="SemiBold" Margin="0,3,0,10"/>
+          <Separator Margin="0,5,0,9"/>
+          <TextBlock Text="قبل الخصم" Foreground="#8792A5" FontSize="11"/><TextBlock x:Name="RemoteOrderSubtotalText" FontWeight="SemiBold" Margin="0,3,0,8"/>
+          <TextBlock Text="الخصم" Foreground="#8792A5" FontSize="11"/><TextBlock x:Name="RemoteOrderDiscountText" FontWeight="SemiBold" Margin="0,3,0,8"/>
+          <TextBlock Text="رسوم التوصيل" Foreground="#8792A5" FontSize="11"/><TextBlock x:Name="RemoteOrderDeliveryText" FontWeight="SemiBold" Margin="0,3,0,8"/>
+          <Border Background="#EAF0FF" CornerRadius="8" Padding="10" Margin="0,5,0,0"><StackPanel><TextBlock Text="الإجمالي النهائي" Foreground="#526078" FontSize="11"/><TextBlock x:Name="RemoteOrderTotalText" FontSize="21" FontWeight="Bold" Foreground="#2457C5" Margin="0,4,0,0"/></StackPanel></Border>
+         </StackPanel>
+        </Border>
+       </Grid>
+       <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,14,0,0">
+        <Button Content="تعديل الطلب" Click="RemoteEditOrder_Click" Background="#2457C5" Foreground="White" BorderThickness="0" Padding="18,10" Margin="0,0,8,0" MinWidth="125"/>
+        <Button Content="طباعة الإيصال" Click="RemotePrintOrder_Click" Background="#F1F4F9" Foreground="#2457C5" BorderThickness="0" Padding="18,10" Margin="0,0,8,0"/>
+        <Button Content="إغلاق التفاصيل" Click="RemoteClearSelection_Click" Background="#F1F4F9" Foreground="#526078" BorderThickness="0" Padding="18,10"/>
+       </StackPanel>
+      </Grid>
+     </Border>
     </Grid>
    </Border>
   </Grid>
@@ -121,8 +196,20 @@
       <ComboBox x:Name="OrdersStatusFilter" Grid.Column="2" Margin="6,0" Height="40" SelectedIndex="0" SelectionChanged="OrdersFilter_Changed"><ComboBoxItem Content="كل الحالات"/><ComboBoxItem Content="مفتوح"/><ComboBoxItem Content="معلق"/><ComboBoxItem Content="مرسل للمطبخ"/><ComboBoxItem Content="قيد التحضير"/><ComboBoxItem Content="جاهز"/><ComboBoxItem Content="تم التقديم"/><ComboBoxItem Content="مكتمل"/><ComboBoxItem Content="ملغي"/></ComboBox>
       <DatePicker x:Name="OrdersFromDate" Grid.Column="3" Margin="6,0" Height="40" SelectedDateChanged="OrdersDate_Changed"/>
      </Grid>
-     <DataGrid x:Name="OrdersGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">
-      <DataGrid.Columns><DataGridTextColumn Header="رقم الطلب" Binding="{Binding Number}" Width="*"/><DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="*"/><DataGridTextColumn Header="العميل / الطاولة" Binding="{Binding Customer}" Width="2*"/><DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width="*"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="*"/><DataGridTextColumn Header="التاريخ" Binding="{Binding CreatedAt}" Width="2*"/></DataGrid.Columns>
+     <DataGrid x:Name="OrdersGrid" Grid.Row="2" MouseDoubleClick="OrdersGrid_DoubleClick" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" FlowDirection="RightToLeft">
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="رقم الطلب" Binding="{Binding Number}" Width="95"/>
+       <DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="95"/>
+       <DataGridTextColumn Header="العميل / الطاولة" Binding="{Binding Customer}" Width="150"/>
+       <DataGridTextColumn Header="قبل الخصم" Binding="{Binding Subtotal}" Width="110"/>
+       <DataGridTextColumn Header="الخصم" Binding="{Binding DiscountText}" Width="100"/>
+       <DataGridTextColumn Header="الإجمالي النهائي" Binding="{Binding Total}" Width="115"/>
+       <DataGridTextColumn Header="المبلغ المستلم" Binding="{Binding ReceivedText}" Width="115"/>
+       <DataGridTextColumn Header="الباقي" Binding="{Binding ChangeText}" Width="95"/>
+       <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/>
+       <DataGridTextColumn Header="التاريخ" Binding="{Binding DateText}" Width="105"/>
+       <DataGridTextColumn Header="الوقت" Binding="{Binding TimeText}" Width="95"/>
+      </DataGrid.Columns>
      </DataGrid>
     </Grid>
    </Border>
