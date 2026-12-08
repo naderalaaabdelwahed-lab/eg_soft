@@ -903,9 +903,26 @@ public partial class SalesPage : Page
         _ = LoadDatabaseOrdersAsync();
     }
 
-    private void RemoteEditOrder_Click(object sender, RoutedEventArgs e)
+    private async void RemoteEditOrder_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedRemoteOrder is not null) OpenOrderForEditing(_selectedRemoteOrder);
+        if (_selectedRemoteOrder?.OrderId is not Guid selectedId) return;
+        var previousMode = _orderMode;
+        try
+        {
+            await LoadDatabaseOrdersAsync();
+            var latest = _orders.FirstOrDefault(o => o.OrderId == selectedId);
+            if (latest is null)
+            {
+                MessageBox.Show("لم نتمكن من العثور على الطلب. حدّث القائمة وحاول مرة أخرى.", "تعديل الطلب", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            _selectedRemoteOrder = latest;
+            OpenOrderForEditing(latest);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("تعذر تحميل بيانات الطلب للتعديل: " + ex.Message, "تعديل الطلب", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void RemotePrintOrder_Click(object sender, RoutedEventArgs e)
@@ -1311,14 +1328,70 @@ public partial class SalesPage : Page
 
     private void PrintReceipt(OrderListRow row)
     {
-        var dlg=new PrintDialog();
-        if(dlg.ShowDialog()!=true)return;
-        var receipt=new StackPanel{Width=260,FlowDirection=FlowDirection.RightToLeft};
-        receipt.Children.Add(new TextBlock{Text="EG SOFT",FontSize=22,FontWeight=FontWeights.Bold,HorizontalAlignment=HorizontalAlignment.Center});
-        receipt.Children.Add(new TextBlock{Text=$"{row.Number} | {row.CreatedAt}\n{row.Type} - {row.Customer}\n--------------------------------",TextWrapping=TextWrapping.Wrap});
-        foreach(var i in row.Items) receipt.Children.Add(new TextBlock{Text=$"{i.Name}\n{i.Quantity} × {i.Price:N2} = {(i.Quantity*i.Price):N2} ج.م"});
-        receipt.Children.Add(new TextBlock{Text=$"\nالخصم: {row.Discount:N2}\nرسوم التوصيل: {row.DeliveryFee:N2}\nالإجمالي: {row.Total}\nالدفع: {row.Payment}",FontWeight=FontWeights.Bold});
-        dlg.PrintVisual(receipt,"EG SOFT receipt");
+        var dialog = new PrintDialog();
+        if (dialog.ShowDialog() != true) return;
+
+        var pageWidth = dialog.PrintableAreaWidth;
+        var pageHeight = dialog.PrintableAreaHeight;
+        if (pageWidth <= 0 || pageHeight <= 0)
+        {
+            MessageBox.Show("تعذر قراءة مساحة الطباعة من الطابعة المحددة.", "الطباعة", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var receiptWidth = Math.Min(300d, pageWidth * 0.92d);
+        var receipt = new StackPanel
+        {
+            Width = receiptWidth,
+            FlowDirection = FlowDirection.RightToLeft,
+            Background = Brushes.White,
+            Margin = new Thickness(8)
+        };
+        TextBlock Line(string value, double size = 12, bool bold = false) => new TextBlock
+        {
+            Text = value,
+            FontSize = size,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Right,
+            Margin = new Thickness(2, 3, 2, 3),
+            Foreground = Brushes.Black
+        };
+        receipt.Children.Add(new TextBlock { Text = "EG SOFT", FontSize = 22, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Margin = new Thickness(2, 4, 2, 8), Foreground = Brushes.Black });
+        receipt.Children.Add(Line($"رقم الطلب: {row.Number}", 14, true));
+        receipt.Children.Add(Line($"التاريخ: {row.DateText}    الوقت: {row.TimeText}"));
+        receipt.Children.Add(Line($"النوع: {row.Type}"));
+        receipt.Children.Add(Line($"العميل: {row.Customer}"));
+        receipt.Children.Add(Line(new string('—', 30)));
+        foreach (var item in row.Items)
+        {
+            receipt.Children.Add(Line(item.Name, 12, true));
+            receipt.Children.Add(Line($"{item.Quantity} × {item.Price:N2} = {(item.Quantity * item.Price):N2} ج.م"));
+            if (!string.IsNullOrWhiteSpace(item.Note))
+                receipt.Children.Add(Line("ملاحظة: " + item.Note, 10));
+        }
+        receipt.Children.Add(Line(new string('—', 30)));
+        receipt.Children.Add(Line($"قبل الخصم: {row.SubtotalAmount:N2} ج.م"));
+        receipt.Children.Add(Line($"الخصم: {row.Discount:N2} ج.م"));
+        receipt.Children.Add(Line($"رسوم التوصيل: {row.DeliveryFee:N2} ج.م"));
+        receipt.Children.Add(Line($"المدفوع: {row.ReceivedAmount:N2} ج.م"));
+        receipt.Children.Add(Line($"الباقي: {row.ChangeAmount:N2} ج.م"));
+        receipt.Children.Add(Line($"الإجمالي: {row.TotalAmount:N2} ج.م", 16, true));
+        receipt.Children.Add(Line("شكرًا لزيارتكم", 11, true));
+
+        receipt.Measure(new Size(receiptWidth, double.PositiveInfinity));
+        var desired = receipt.DesiredSize;
+        var scale = Math.Min(1d, Math.Min((pageWidth - 12d) / Math.Max(1d, desired.Width), (pageHeight - 12d) / Math.Max(1d, desired.Height)));
+        var visual = new Viewbox
+        {
+            Width = desired.Width * scale,
+            Height = desired.Height * scale,
+            Stretch = Stretch.Fill,
+            Child = receipt
+        };
+        visual.Measure(new Size(visual.Width, visual.Height));
+        visual.Arrange(new Rect(0, 0, visual.Width, visual.Height));
+        dialog.PrintVisual(visual, $"EG SOFT - {row.Number}");
     }
 
     private void LoadSales_Click(object sender, RoutedEventArgs e) => LoadSalesSummary();
