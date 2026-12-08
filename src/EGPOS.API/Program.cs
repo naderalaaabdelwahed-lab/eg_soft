@@ -717,15 +717,33 @@ app.MapGet("/api/pos/sales-summary", async (DateTime? from,DateTime? to,HttpRequ
 {
     var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
     if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+
+    // The report dates are calendar dates in the machine's local business timezone.
+    // Convert the inclusive local date range to UTC instants before comparing with
+    // orders.opened_at (a PostgreSQL timestamptz column).
+    var fromLocal=DateTime.SpecifyKind((from??DateTime.Today).Date,DateTimeKind.Local);
+    var toLocal=DateTime.SpecifyKind((to??DateTime.Today).Date.AddDays(1),DateTimeKind.Local);
+    if(toLocal<=fromLocal)return Results.BadRequest(new { message="تاريخ نهاية الفترة يجب أن يكون مساويًا أو بعد تاريخ البداية." });
+    var fromUtc=fromLocal.ToUniversalTime();
+    var toUtc=toLocal.ToUniversalTime();
+
     await using var connection=await dataSource.OpenConnectionAsync(ct);
     await using var command=new NpgsqlCommand("""
-      SELECT COALESCE(SUM(total_amount) FILTER(WHERE status <> 'cancelled'),0),COUNT(*) FILTER(WHERE status <> 'cancelled'),COALESCE(SUM(CASE WHEN order_type='delivery' AND status <> 'cancelled' THEN total_amount-subtotal+discount_amount ELSE 0 END),0),COUNT(*) FILTER(WHERE status='cancelled')
-      FROM public.orders WHERE organization_id=@org AND branch_id=@branch
-      AND opened_at>=@from AND opened_at<@to
+      SELECT
+        COALESCE(SUM(total_amount) FILTER(WHERE status <> 'cancelled'),0),
+        COUNT(*) FILTER(WHERE status <> 'cancelled'),
+        COALESCE(SUM(CASE WHEN order_type='delivery' AND status <> 'cancelled' THEN total_amount-subtotal+discount_amount ELSE 0 END),0),
+        COUNT(*) FILTER(WHERE status='cancelled')
+      FROM public.orders
+      WHERE organization_id=@org AND branch_id=@branch
+        AND opened_at>=@fromUtc AND opened_at<@toUtc
     """,connection);
-    command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);
-    command.Parameters.AddWithValue("from",from??DateTime.Today);command.Parameters.AddWithValue("to",(to??DateTime.Today).Date.AddDays(1));
-    await using var reader=await command.ExecuteReaderAsync(ct);await reader.ReadAsync(ct);
+    command.Parameters.AddWithValue("org",context.OrganizationId);
+    command.Parameters.AddWithValue("branch",context.BranchId);
+    command.Parameters.AddWithValue("fromUtc",fromUtc);
+    command.Parameters.AddWithValue("toUtc",toUtc);
+    await using var reader=await command.ExecuteReaderAsync(ct);
+    await reader.ReadAsync(ct);
     return Results.Ok(new {total=reader.GetDecimal(0),orders=reader.GetInt64(1),deliveryFees=reader.GetDecimal(2),cancelled=reader.GetInt64(3)});
 });
 
