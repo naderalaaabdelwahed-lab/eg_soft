@@ -563,7 +563,20 @@ app.MapGet("/api/dining/tables", async (
 
     await using var connection = await dataSource.OpenConnectionAsync(ct);
     await using var command = new NpgsqlCommand("""
-        SELECT t.id, t.table_number, t.capacity, t.status, a.id AS area_id, a.name AS area_name
+        SELECT t.id, t.table_number, t.capacity,
+               CASE
+                   WHEN EXISTS (
+                       SELECT 1 FROM public.orders o
+                       WHERE o.table_id = t.id
+                         AND o.organization_id = a.organization_id
+                         AND o.branch_id = a.branch_id
+                         AND o.order_type = 'dine_in'
+                         AND o.status IN ('open','held','sent','preparing','ready')
+                   ) THEN 'occupied'
+                   WHEN t.status = 'reserved' THEN 'reserved'
+                   ELSE 'available'
+               END AS status,
+               a.id AS area_id, a.name AS area_name
         FROM public.dining_tables t
         JOIN public.dining_areas a ON a.id = t.area_id
         WHERE a.organization_id = @organization_id
@@ -706,7 +719,7 @@ app.MapGet("/api/pos/orders", async (HttpRequest request,IHttpClientFactory clie
              COALESCE((SELECT SUM(p.change_amount) FROM public.pos_payments p WHERE p.order_id=o.id),0)
       FROM public.orders o LEFT JOIN public.dining_tables t ON t.id=o.table_id
       WHERE o.organization_id=@org AND o.branch_id=@branch
-      ORDER BY o.opened_at DESC LIMIT 500
+      ORDER BY o.opened_at DESC LIMIT 5000
     """,connection);
     command.Parameters.AddWithValue("org",context.OrganizationId);command.Parameters.AddWithValue("branch",context.BranchId);
     var rows=new List<object>();await using var reader=await command.ExecuteReaderAsync(ct);
