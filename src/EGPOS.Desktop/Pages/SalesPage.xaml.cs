@@ -157,13 +157,28 @@ public partial class SalesPage : Page
     {
         var activeStatuses = new[] { "open", "held", "sent", "preparing", "ready" };
         var activeTableIds = _diningTables.Select(t => t.Id).ToHashSet();
-        var total = _orders
-            .Where(o => o.Type == "صالة" &&
-                        o.TableId.HasValue &&
-                        activeTableIds.Contains(o.TableId.Value) &&
-                        activeStatuses.Contains(o.Status, StringComparer.OrdinalIgnoreCase))
-            .GroupBy(o => o.OrderId ?? Guid.Empty)
-            .Sum(group => group.First().TotalAmount);
+        decimal total = 0m;
+
+        // Prefer the live cart for a table currently being edited. It reflects the
+        // latest additions immediately, even before the debounced API save completes.
+        foreach (var table in _diningTables)
+        {
+            if (_tableCarts.TryGetValue(table.Id, out var localItems) && localItems.Count > 0)
+            {
+                total += localItems.Sum(item => item.Price * item.Quantity);
+                continue;
+            }
+
+            var persistedOrder = _orders
+                .Where(order => order.Type == "صالة" &&
+                                order.TableId == table.Id &&
+                                activeStatuses.Contains(order.Status, StringComparer.OrdinalIgnoreCase))
+                .OrderByDescending(order => order.CreatedAtLocal)
+                .FirstOrDefault();
+
+            if (persistedOrder is not null)
+                total += persistedOrder.TotalAmount;
+        }
 
         if (OpenTablesAmountText is not null)
             OpenTablesAmountText.Text = $"{total:N2} ج.م";
