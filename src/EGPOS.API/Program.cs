@@ -572,6 +572,7 @@ app.MapGet("/api/dining/tables", async (
                          AND o.branch_id = a.branch_id
                          AND o.order_type = 'dine_in'
                          AND o.status IN ('open','held','sent','preparing','ready')
+                         AND EXISTS (SELECT 1 FROM public.order_items oi WHERE oi.order_id = o.id)
                    ) THEN 'occupied'
                    WHEN t.status = 'reserved' THEN 'reserved'
                    ELSE 'available'
@@ -721,7 +722,8 @@ app.MapGet("/api/pos/tables/{tableId:guid}/active-order", async (Guid tableId,Ht
       JOIN public.dining_tables t ON t.id=o.table_id
       JOIN public.dining_areas a ON a.id=t.area_id
       WHERE o.table_id=@table AND o.organization_id=@org AND o.branch_id=@branch
-        AND o.order_type='dine_in' AND o.status NOT IN ('completed','cancelled')
+        AND o.order_type='dine_in' AND o.status IN ('open','held','sent','preparing','ready')
+        AND EXISTS (SELECT 1 FROM public.order_items oi WHERE oi.order_id=o.id)
         AND t.is_active=TRUE AND a.is_active=TRUE
       ORDER BY o.opened_at DESC LIMIT 1
     """,connection);
