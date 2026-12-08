@@ -1462,7 +1462,7 @@ public partial class SalesPage : Page
         if (_orderMode == "الصالة" && _selectedHallTable is not null)
         {
             if (_cart.Count == 0) _tableCarts.Remove(_selectedHallTable.Id);
-            else _tableCarts[_selectedHallTable.Id] = _cart.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity }).ToList();
+            else _tableCarts[_selectedHallTable.Id] = _cart.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity, Note = x.Note }).ToList();
         }
     }
 
@@ -1480,19 +1480,25 @@ public partial class SalesPage : Page
         {
             while (_selectedHallTable is not null && _cart.Count > 0)
             {
+                // Capture the target table and cart snapshot together. Never read the
+                // mutable selection again after awaiting the network request.
+                var targetTableId = _selectedHallTable.Id;
                 var version = _tableSaveVersion;
-                var tableId = _selectedHallTable.Id;
                 var snapshot = _cart.Select(i => new PosOrderItemRequest(i.ProductId, i.Quantity, i.Note)).ToList();
-                var payload = new PosOrderRequest("dine_in", tableId, _discountAmount, 0, null, snapshot);
+                var payload = new PosOrderRequest("dine_in", targetTableId, _discountAmount, 0, null, snapshot);
                 using var response = await ApiSession.Client.PostAsJsonAsync("api/pos/orders", payload);
                 if (!response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show($"تعذر حفظ طلب الطاولة في قاعدة البيانات. (HTTP {(int)response.StatusCode})", "حفظ الطلب", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    var body = await response.Content.ReadAsStringAsync();
+                    MessageBox.Show($"تعذر حفظ طلب الطاولة {targetTableId}. (HTTP {(int)response.StatusCode}) {body}", "حفظ الطلب", MessageBoxButton.OK, MessageBoxImage.Warning);
                     break;
                 }
 
                 _lastTableSavedVersion = version;
-                if (version == _tableSaveVersion) break;
+                if (version == _tableSaveVersion && _selectedHallTable?.Id == targetTableId) break;
+                // If the user switched tables while the request was in flight, do not
+                // send the previous cart under the newly selected table.
+                if (_selectedHallTable?.Id != targetTableId) break;
             }
         }
         catch (Exception ex)
@@ -1552,9 +1558,16 @@ public partial class SalesPage : Page
 
     private List<CartItem> GetSavedHallOrderCart(TableSummaryDto table)
     {
-        var order=_orders.FirstOrDefault(o=>o.Type=="صالة"&&o.TableId==table.Id&&(o.Status=="open"||o.Status=="held"||o.Status=="sent"||o.Status=="preparing"||o.Status=="ready"));
-        if(order is null)return [];
-        return order.Items.Select(i=>{var product=_products.FirstOrDefault(p=>p.Name==i.Name);return new CartItem(product?.Id??Guid.Empty,i.Name,i.Price){Quantity=i.Quantity,Note=i.Note??string.Empty};}).ToList();
+        var order = GetActiveOrderForTable(table);
+        if (order is null) return [];
+        // Use the persisted product ID from order_items. Matching by display name can
+        // silently produce Guid.Empty when a product was renamed or the menu is stale.
+        return order.DatabaseItems.Select(item =>
+            new CartItem(item.ProductId, item.Name, item.Price)
+            {
+                Quantity = Convert.ToInt32(item.Quantity),
+                Note = item.Note ?? string.Empty
+            }).ToList();
     }
     private void HallTable_Click(object sender, RoutedEventArgs e)
     {
