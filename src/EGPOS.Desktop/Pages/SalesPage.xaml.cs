@@ -1583,14 +1583,20 @@ public partial class SalesPage : Page
         OpenHallTableForOrder();
     }
 
-    private void OpenHallTableForOrder()
+    private async void OpenHallTableForOrder()
     {
+        if (_selectedHallTable is null) return;
+        await LoadDatabaseOrdersAsync();
+        // Re-resolve the selected table after the refresh to avoid using stale table state.
+        var table = _diningTables.FirstOrDefault(t => t.Id == _selectedHallTable.Id) ?? _selectedHallTable;
+        _selectedHallTable = table;
         _hallOrderEntry = true;
         _orderMode = "الصالة";
         _cart.Clear();
-        if (_tableCarts.TryGetValue(_selectedHallTable!.Id, out var saved) && saved.Count > 0)
+        if (_tableCarts.TryGetValue(table.Id, out var saved) && saved.Count > 0)
             _cart.AddRange(saved.Select(x => new CartItem(x.ProductId, x.Name, x.Price) { Quantity = x.Quantity, Note = x.Note }));
-        else _cart.AddRange(GetSavedHallOrderCart(_selectedHallTable));
+        else
+            _cart.AddRange(GetSavedHallOrderCart(table));
         UpdateCart();
         UpdateOrderMode();
     }
@@ -2178,9 +2184,19 @@ public partial class SalesPage : Page
         }
         if (action == "print")
         {
+            // Always refresh persisted orders before printing; the table card can show
+            // an occupied state from its table record while the local order cache is stale.
+            await LoadDatabaseOrdersAsync();
             var row = GetActiveOrderForTable(_selectedHallTable);
-            if (row is null) { MessageBox.Show("لا يوجد طلب للطباعة."); return; }
-            PrintReceipt(row); return;
+            if (row is null)
+            {
+                await RefreshTablesCountAsync();
+                RenderHallTables();
+                MessageBox.Show("لم يتم العثور على طلب مفتوح محفوظ لهذه الطاولة. تم تحديث حالة الطاولة من قاعدة البيانات؛ راجع الطلبات بعد التحديث.", "الطباعة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            PrintReceipt(row);
+            return;
         }
         if (action == "move-table")
         {
