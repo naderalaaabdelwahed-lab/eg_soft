@@ -705,6 +705,40 @@ app.MapPost("/api/pos/customers", async (PosCustomerInput input, HttpRequest req
     return Results.Ok(new { id = customerId, name, phone, addresses });
 });
 
+app.MapGet("/api/pos/tables/{tableId:guid}/active-order", async (Guid tableId,HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct) =>
+{
+    var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
+    if(context is null)return HasBearerToken(request)?Results.Forbid():Results.Unauthorized();
+    await using var connection=await dataSource.OpenConnectionAsync(ct);
+    await using var command=new NpgsqlCommand("""
+      SELECT o.id,o.table_id,o.order_number,o.order_type,o.status,o.notes,o.subtotal,o.discount_amount,o.total_amount,o.opened_at,
+             COALESCE(t.table_number,''),COALESCE(o.total_amount-o.subtotal+o.discount_amount,0),
+             COALESCE((SELECT jsonb_agg(jsonb_build_object('productId',oi.product_id,'name',oi.product_name_snapshot,'quantity',oi.quantity,'price',oi.unit_price,'note',oi.notes)) FROM public.order_items oi WHERE oi.order_id=o.id),'[]'::jsonb)::text,
+             COALESCE((SELECT SUM(p.amount) FROM public.pos_payments p WHERE p.order_id=o.id),0),
+             COALESCE((SELECT SUM(p.received_amount) FROM public.pos_payments p WHERE p.order_id=o.id),0),
+             COALESCE((SELECT SUM(p.change_amount) FROM public.pos_payments p WHERE p.order_id=o.id),0)
+      FROM public.orders o
+      JOIN public.dining_tables t ON t.id=o.table_id
+      JOIN public.dining_areas a ON a.id=t.area_id
+      WHERE o.table_id=@table AND o.organization_id=@org AND o.branch_id=@branch
+        AND o.order_type='dine_in' AND o.status NOT IN ('completed','cancelled')
+        AND t.is_active=TRUE AND a.is_active=TRUE
+      ORDER BY o.opened_at DESC LIMIT 1
+    """,connection);
+    command.Parameters.AddWithValue("table",tableId);
+    command.Parameters.AddWithValue("org",context.OrganizationId);
+    command.Parameters.AddWithValue("branch",context.BranchId);
+    await using var reader=await command.ExecuteReaderAsync(ct);
+    if(!await reader.ReadAsync(ct))return Results.NotFound();
+    return Results.Ok(new {
+      id=reader.GetGuid(0),tableId=reader.GetGuid(1),number=reader.GetInt64(2),orderType=reader.GetString(3),status=reader.GetString(4),
+      notes=reader.IsDBNull(5)?null:reader.GetString(5),subtotal=reader.GetDecimal(6),discount=reader.GetDecimal(7),total=reader.GetDecimal(8),
+      createdAt=reader.GetDateTime(9),tableNumber=reader.GetString(10),deliveryFee=reader.GetDecimal(11),
+      items=JsonDocument.Parse(reader.GetString(12)).RootElement.Clone(),paymentAmount=reader.GetDecimal(13),
+      receivedAmount=reader.GetDecimal(14),changeAmount=reader.GetDecimal(15)
+    });
+});
+
 app.MapGet("/api/pos/orders", async (HttpRequest request,IHttpClientFactory clients,NpgsqlDataSource dataSource,CancellationToken ct) =>
 {
     var context=await ResolveUserContextAsync(request,clients,dataSource,supabaseAnonKey,"pos.access",ct);
