@@ -1587,7 +1587,8 @@ public partial class SalesPage : Page
     {
         if (_selectedHallTable is null) return;
         await LoadDatabaseOrdersAsync();
-        // Re-resolve the selected table after the refresh to avoid using stale table state.
+        // Fetch this table's active order directly from the API, independent of the general orders cache.
+        await RefreshActiveHallOrderAsync(_selectedHallTable);
         var table = _diningTables.FirstOrDefault(t => t.Id == _selectedHallTable.Id) ?? _selectedHallTable;
         _selectedHallTable = table;
         _hallOrderEntry = true;
@@ -1636,6 +1637,41 @@ public partial class SalesPage : Page
     }
 
     private void HallCash_Click(object sender, RoutedEventArgs e) => HallAction_Click(sender, e);
+
+    private async Task RefreshActiveHallOrderAsync(TableSummaryDto table)
+    {
+        try
+        {
+            using var response = await ApiSession.Client.GetAsync($"api/pos/tables/{table.Id}/active-order");
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                _orders.Remove(_orders.FirstOrDefault(o => o.TableId == table.Id && o.Type == "صالة")!);
+                return;
+            }
+            response.EnsureSuccessStatusCode();
+            var order = await response.Content.ReadFromJsonAsync<DbOrderDto>();
+            if (order is null) return;
+            _orders.Remove(_orders.FirstOrDefault(o => o.TableId == table.Id && o.Type == "صالة")!);
+            _orders.Add(new OrderListRow
+            {
+                Number = $"#{order.Number:0000}", OrderId = order.Id, TableId = order.TableId, Type = "صالة",
+                Customer = $"طاولة {order.TableNumber}", Total = order.Total.ToString("N2") + " ج.م",
+                TotalAmount = order.Total, SubtotalAmount = order.Subtotal, ReceivedAmount = order.ReceivedAmount,
+                ChangeAmount = order.ChangeAmount, Subtotal = order.Subtotal.ToString("N2") + " ج.م",
+                DiscountText = order.Discount.ToString("N2") + " ج.م", ReceivedText = order.ReceivedAmount.ToString("N2") + " ج.م",
+                ChangeText = order.ChangeAmount.ToString("N2") + " ج.م", DateText = order.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy"),
+                TimeText = order.CreatedAt.ToLocalTime().ToString("hh:mm tt"), Status = order.Status, Discount = order.Discount,
+                DeliveryFee = order.DeliveryFee, Payment = "—",
+                Items = order.Items.Select(i => (i.Name, Convert.ToInt32(i.Quantity), i.Price, i.Note)).ToList(),
+                DatabaseItems = order.Items, Notes = order.Notes, CreatedAt = order.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
+                CreatedAtLocal = order.CreatedAt.ToLocalTime()
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("تعذر تحميل طلب الطاولة مباشرة من قاعدة البيانات: " + ex.Message, "الصالة", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     private OrderListRow? GetActiveOrderForTable(TableSummaryDto table) =>
         _orders.FirstOrDefault(o => o.TableId == table.Id && o.Type == "صالة" &&
@@ -2187,6 +2223,7 @@ public partial class SalesPage : Page
             // Always refresh persisted orders before printing; the table card can show
             // an occupied state from its table record while the local order cache is stale.
             await LoadDatabaseOrdersAsync();
+            await RefreshActiveHallOrderAsync(_selectedHallTable);
             var row = GetActiveOrderForTable(_selectedHallTable);
             if (row is null)
             {
