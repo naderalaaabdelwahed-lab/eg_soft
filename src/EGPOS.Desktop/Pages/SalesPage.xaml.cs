@@ -158,37 +158,42 @@ public partial class SalesPage : Page
         var activeStatuses = new[] { "open", "held", "sent", "preparing", "ready" };
         decimal total = 0m;
 
+        // The sidebar is the combined outstanding value of every open dine-in
+        // order, not the value of the selected table. Start from persisted orders
+        // so stale table-cart snapshots cannot double-count or revive paid bills.
+        var activeOrders = _orders
+            .Where(order => order.Type == "صالة" &&
+                            order.TableId.HasValue &&
+                            activeStatuses.Contains(order.Status, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(order => order.TableId!.Value)
+            .ToDictionary(group => group.Key,
+                group => group.OrderByDescending(order => order.CreatedAtLocal).First());
+
         foreach (var table in _diningTables)
         {
-            // Only the currently selected table may use the live cart. Cached carts
-            // for other tables are snapshots and can be stale after another cashier
-            // changes an order or after a payment is completed.
+            if (activeOrders.TryGetValue(table.Id, out var savedOrder))
+            {
+                total += savedOrder.TotalAmount;
+
+                // Reflect unsaved edits on the currently selected table immediately.
+                if (_selectedHallTable?.Id == table.Id && _orderMode == "الصالة")
+                {
+                    var liveItems = _hallOrderEntry ? _cart : GetCurrentTableItems(table);
+                    if (liveItems.Count > 0)
+                        total += liveItems.Sum(item => item.Price * item.Quantity)
+                                  - savedOrder.SubtotalAmount
+                                  + savedOrder.Discount;
+                }
+                continue;
+            }
+
+            // A new order may be visible in the live cart before its first API save.
             if (_selectedHallTable?.Id == table.Id && _orderMode == "الصالة")
             {
                 var liveItems = _hallOrderEntry ? _cart : GetCurrentTableItems(table);
                 if (liveItems.Count > 0)
-                {
-                    total += liveItems.Sum(item => item.Price * item.Quantity);
-                    continue;
-                }
+                    total += Math.Max(0m, liveItems.Sum(item => item.Price * item.Quantity) - _discountAmount);
             }
-
-            var persistedOrder = _orders
-                .Where(order => order.Type == "صالة" &&
-                                order.TableId == table.Id &&
-                                activeStatuses.Contains(order.Status, StringComparer.OrdinalIgnoreCase))
-                .OrderByDescending(order => order.CreatedAtLocal)
-                .FirstOrDefault();
-
-            if (persistedOrder is not null)
-            {
-                total += persistedOrder.TotalAmount;
-                continue;
-            }
-
-            // Include a not-yet-persisted cart only when there is no saved active order.
-            if (_tableCarts.TryGetValue(table.Id, out var pendingItems) && pendingItems.Count > 0)
-                total += pendingItems.Sum(item => item.Price * item.Quantity);
         }
 
         if (OpenTablesAmountText is not null)
@@ -1547,18 +1552,15 @@ public partial class SalesPage : Page
         HallTablesGrid.Columns = Math.Clamp((int)Math.Ceiling(Math.Sqrt(Math.Max(1, _diningTables.Count) * 1.25)), 3, 8);
         foreach (var table in _diningTables)
         {
-            bool localOrder = (_tableCarts.TryGetValue(table.Id, out var items) && items.Count > 0) || GetSavedHallOrderCart(table).Count > 0;
-            var status = localOrder ? "مشغولة" : table.Status switch
-            {
-                "available" => "متاحة",
-                "occupied" => "مشغولة",
-                "reserved" => "محجوزة",
-                _ => table.Status
-            };
-            var bg = localOrder || table.Status.Equals("occupied", StringComparison.OrdinalIgnoreCase)
+            // A table is occupied only when an active order exists. The table.status
+            // column can lag behind payment/closing, so it must not override order state.
+            bool localOrder = GetActiveOrderForTable(table) is not null ||
+                              (_selectedHallTable?.Id == table.Id && _cart.Count > 0);
+            bool reserved = !localOrder && table.Status.Equals("reserved", StringComparison.OrdinalIgnoreCase);
+            var status = localOrder ? "مشغولة" : reserved ? "محجوزة" : "متاحة";
+            var bg = localOrder
                 ? Color.FromRgb(255, 215, 220)
-                : table.Status.Equals("reserved", StringComparison.OrdinalIgnoreCase)
-                    ? Color.FromRgb(255, 239, 184) : Color.FromRgb(207, 244, 211);
+                : reserved ? Color.FromRgb(255, 239, 184) : Color.FromRgb(207, 244, 211);
             var cardContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             cardContent.Children.Add(new TextBlock { Text = "♧", FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center });
             cardContent.Children.Add(new TextBlock { Text = $"طاولة {table.TableNumber}", FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
