@@ -156,17 +156,21 @@ public partial class SalesPage : Page
     private void UpdateOpenTablesAmount()
     {
         var activeStatuses = new[] { "open", "held", "sent", "preparing", "ready" };
-        var activeTableIds = _diningTables.Select(t => t.Id).ToHashSet();
         decimal total = 0m;
 
-        // Prefer the live cart for a table currently being edited. It reflects the
-        // latest additions immediately, even before the debounced API save completes.
         foreach (var table in _diningTables)
         {
-            if (_tableCarts.TryGetValue(table.Id, out var localItems) && localItems.Count > 0)
+            // Only the currently selected table may use the live cart. Cached carts
+            // for other tables are snapshots and can be stale after another cashier
+            // changes an order or after a payment is completed.
+            if (_selectedHallTable?.Id == table.Id && _orderMode == "الصالة")
             {
-                total += localItems.Sum(item => item.Price * item.Quantity);
-                continue;
+                var liveItems = _hallOrderEntry ? _cart : GetCurrentTableItems(table);
+                if (liveItems.Count > 0)
+                {
+                    total += liveItems.Sum(item => item.Price * item.Quantity);
+                    continue;
+                }
             }
 
             var persistedOrder = _orders
@@ -177,7 +181,14 @@ public partial class SalesPage : Page
                 .FirstOrDefault();
 
             if (persistedOrder is not null)
+            {
                 total += persistedOrder.TotalAmount;
+                continue;
+            }
+
+            // Include a not-yet-persisted cart only when there is no saved active order.
+            if (_tableCarts.TryGetValue(table.Id, out var pendingItems) && pendingItems.Count > 0)
+                total += pendingItems.Sum(item => item.Price * item.Quantity);
         }
 
         if (OpenTablesAmountText is not null)
@@ -1715,10 +1726,18 @@ public partial class SalesPage : Page
     private async Task<bool> CloseTableOrderAsync(bool assumePaid, decimal received)
     {
         if (_selectedHallTable is null) return false;
-        var order = GetActiveOrderForTable(_selectedHallTable);
-        if (order?.OrderId is null) { MessageBox.Show("لا يوجد طلب محفوظ مفتوح على الطاولة."); return false; }
         try
         {
+            // Re-fetch immediately before closing as well; the order may have been
+            // saved or updated after the page last refreshed its order collection.
+            await RefreshActiveHallOrderAsync(_selectedHallTable);
+            var order = GetActiveOrderForTable(_selectedHallTable);
+            if (order?.OrderId is null)
+            {
+                MessageBox.Show("لم يتم العثور على طلب مفتوح محفوظ لهذه الطاولة. لم يتم تنفيذ السداد.", "السداد", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
             var response = await ApiSession.Client.PostAsJsonAsync($"api/pos/orders/{order.OrderId}/close",
                 new { assumePaid, receivedAmount = received, paymentMethod = "cash" });
             if (!response.IsSuccessStatusCode)
@@ -2040,11 +2059,18 @@ public partial class SalesPage : Page
     private async Task CashPaymentAsync()
     {
         if (_selectedHallTable is null) return;
-        var order = GetActiveOrderForTable(_selectedHallTable);
-        if (order is null) { MessageBox.Show("لا يوجد طلب مفتوح على الطاولة."); return; }
 
-        var total = decimal.TryParse(order.Total.Replace("ج.م", "").Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out var parsedTotal)
-            ? parsedTotal : 0m;
+        // Never decide whether a table has an order from the possibly stale in-memory
+        // list. Resolve the selected table's active order directly from the API first.
+        await RefreshActiveHallOrderAsync(_selectedHallTable);
+        var order = GetActiveOrderForTable(_selectedHallTable);
+        if (order?.OrderId is null)
+        {
+            MessageBox.Show("لم يتم العثور على طلب مفتوح محفوظ لهذه الطاولة. حدّث بيانات الطاولة وحاول مرة أخرى.", "السداد", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var total = order.TotalAmount;
 
         var panel = new StackPanel { Margin = new Thickness(8) };
         panel.Children.Add(new TextBlock
