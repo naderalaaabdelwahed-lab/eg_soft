@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EGPOS.Application\EGPOS.Application.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
 
   <PropertyGroup>
