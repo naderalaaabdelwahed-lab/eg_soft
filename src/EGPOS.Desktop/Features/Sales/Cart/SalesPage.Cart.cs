@@ -293,6 +293,13 @@ public partial class SalesPage
         };
 
         await LoadDatabaseOrdersAsync();
+        // Reconcile the saved dine-in order directly from the server before refreshing table state.
+        if (_orderMode == "الصالة" && _selectedHallTable is not null)
+        {
+            await RefreshActiveHallOrderAsync(_selectedHallTable);
+            UpdateOpenTablesAmount();
+            RenderHallTables();
+        }
         if (wasEditing)
             MessageBox.Show("تم تحديث الطلب بنجاح. تم الاحتفاظ برقم الطلب والمدفوعات السابقة.", "تم الحفظ", MessageBoxButton.OK, MessageBoxImage.Information);
         else
