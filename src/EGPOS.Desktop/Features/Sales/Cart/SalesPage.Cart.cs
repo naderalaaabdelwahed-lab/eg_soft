@@ -296,7 +296,12 @@ public partial class SalesPage
         // Reconcile the saved dine-in order directly from the server before refreshing table state.
         if (_orderMode == "الصالة" && _selectedHallTable is not null)
         {
-            await RefreshActiveHallOrderAsync(_selectedHallTable);
+            var confirmed = await RefreshActiveHallOrderAsync(_selectedHallTable);
+            if (!confirmed)
+            {
+                MessageBox.Show("The server accepted the save, but the active order could not be reloaded for this table. The cart was kept on screen. Check the API response and database order status.", "Could not confirm dine-in order", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             UpdateOpenTablesAmount();
             RenderHallTables();
         }
