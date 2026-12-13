@@ -46,7 +46,7 @@
    <Border Grid.Column="1" Background="White" CornerRadius="13" Padding="15" Margin="0,0,8,0" BorderBrush="#E5E9F0" BorderThickness="1">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <Grid Grid.Row="0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
-      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="بيانات عرض تجريبية — لن يتم اعتماد بيع فعلي قبل تحميل منيو الفرع من قاعدة البيانات" FontSize="11" Foreground="#B45309" Margin="0,4,0,0" TextWrapping="Wrap"/></StackPanel>
+      <StackPanel><TextBlock Text="المنيو" FontSize="20" FontWeight="Bold" Foreground="#17243B"/><TextBlock Text="اختار الأصناف لإضافتها للطلب" FontSize="11" Foreground="#8792A5" Margin="0,4,0,0"/></StackPanel>
       <TextBox x:Name="SearchBox" Grid.Column="1" Height="38" Padding="10" FontSize="12" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged" ToolTip="بحث باسم المنتج"/>
      </Grid>
      <WrapPanel x:Name="CategoryPanel" Grid.Row="1" Margin="0,14,0,10">
@@ -83,7 +83,7 @@
       <TextBox x:Name="PaidAmountTextBox" Height="36" Padding="9" VerticalContentAlignment="Center"/>
       <TextBlock Text="طريقة الدفع" FontSize="11" Foreground="#758197" Margin="0,8,0,6"/>
       <UniformGrid Columns="3"><Button x:Name="CashButton" Content="نقدي" Tag="نقدي" Click="Payment_Click" Padding="9" Margin="2" Background="#EAF0FF" Foreground="#2457C5" BorderThickness="0"/><Button Content="فيزا" Tag="فيزا" Click="Payment_Click" Padding="9" Margin="2"/><Button Content="محفظة" Tag="محفظة" Click="Payment_Click" Padding="9" Margin="2"/></UniformGrid>
-      <Button Content="إتمام البيع" Click="Checkout_Click" ToolTip="الحفظ الفعلي غير متاح حتى ربط الطلب والفاتورة والمدفوعات بقاعدة البيانات" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Padding="13" Margin="0,12,0,0"/>
+      <Button Content="إتمام البيع" Click="Checkout_Click" Background="#168653" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Padding="13" Margin="0,12,0,0"/>
      </StackPanel>
     </Grid>
    </Border>
