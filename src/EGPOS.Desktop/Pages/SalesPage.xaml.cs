@@ -22,7 +22,6 @@ public partial class SalesPage : Page
     private int _orderNumber = 1;
     private Guid? _editingOrderId;
     private readonly List<SavedOrder> _savedOrders = [];
-    private readonly List<OrderListRow> _orders = [];
 
     private sealed class SavedOrder
     {
