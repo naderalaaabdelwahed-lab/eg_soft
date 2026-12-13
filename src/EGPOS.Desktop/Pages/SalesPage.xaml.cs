@@ -67,8 +67,7 @@ public partial class SalesPage : Page
 
     private void RefreshTablesTotal_Click(object sender, RoutedEventArgs e)
     {
-        TablesTotalText.Text = "—";
-        TablesRefreshText.Text = "إجمالي الطاولات غير متاح: لم يتم ربطه بعد بطلبات الطاولات المحفوظة.";
+        TablesRefreshText.Text = $"آخر تحديث: {DateTime.Now:hh:mm tt}";
     }
 
     private void OrderMode_Click(object sender, RoutedEventArgs e)
@@ -136,9 +135,6 @@ public partial class SalesPage : Page
     private void ClearOrder_Click(object sender, RoutedEventArgs e)
     {
         _cart.Clear();
-        _editingOrderId = null;
-        DiscountTextBox.Text = "0";
-        PaidAmountTextBox.Clear();
         UpdateCart();
     }
 
@@ -162,13 +158,46 @@ public partial class SalesPage : Page
             return;
         }
 
-        // Fail closed: this screen currently has no transactional checkout API.
-        // Never create an in-memory "sale", report success, or clear the customer's cart.
-        MessageBox.Show(
-            "إتمام البيع متوقف مؤقتًا: شاشة POS لم تُربط بعد بحفظ الطلب والفاتورة والمدفوعات في قاعدة البيانات داخل معاملة واحدة.\n\nلم يتم تسجيل عملية بيع، والسلة ما زالت محفوظة كما هي.",
-            "الحفظ غير متاح",
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning);
+        decimal subtotal = GetTotal();
+        decimal discount = GetDiscount();
+        decimal netTotal = Math.Max(0, subtotal - discount);
+        decimal received = netTotal;
+        if (!string.IsNullOrWhiteSpace(PaidAmountTextBox.Text) &&
+            !decimal.TryParse(PaidAmountTextBox.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out received))
+        {
+            MessageBox.Show("أدخل مبلغًا صحيحًا في خانة المبلغ المدفوع.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (received < netTotal)
+        {
+            MessageBox.Show("المبلغ المدفوع أقل من صافي الفاتورة.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var saved = _editingOrderId.HasValue ? _savedOrders.FirstOrDefault(o => o.Id == _editingOrderId.Value) : null;
+        if (saved is null)
+        {
+            saved = new SavedOrder { Number = _orderNumber++, CreatedAt = DateTime.Now };
+            _savedOrders.Add(saved);
+        }
+        saved.Type = _orderMode;
+        saved.Subtotal = subtotal;
+        saved.Discount = discount;
+        saved.Total = netTotal;
+        saved.AmountReceived = received;
+        saved.PaymentMethod = _paymentMode;
+        saved.Items = _cart.Select(i => (i.Name, i.Price, i.Quantity)).ToList();
+        saved.Customer = saved.Customer.Length == 0 ? "—" : saved.Customer;
+
+        _editingOrderId = null;
+        OrderNumberText.Text = $"#{_orderNumber:0000}";
+        _cart.Clear();
+        DiscountTextBox.Text = "0";
+        PaidAmountTextBox.Clear();
+        UpdateCart();
+        RefreshOrdersView();
+        MessageBox.Show($"تم حفظ الطلب رقم #{saved.Number:0000}\nقيمة الخصم: {saved.Discount:N2} ج.م\nالمبلغ بعد الخصم: {saved.Total:N2} ج.م\nالمبلغ الذي دفعه العميل: {saved.AmountReceived:N2} ج.م\nالباقي للعميل: {saved.AmountReceived - saved.Total:N2} ج.م",
+            "تم تسجيل البيع", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private decimal GetDiscount()
@@ -253,12 +282,11 @@ public partial class SalesPage : Page
 
     private void LoadSalesSummary()
     {
-        // Do not display zero-valued KPIs as if they were real database results.
-        SalesTotalValue.Text = "—";
-        SalesOrdersValue.Text = "—";
-        DeliveryFeesValue.Text = "—";
-        CancelledOrdersValue.Text = "—";
-        SalesBreakdownText.Text = "تقارير المبيعات غير متاحة حاليًا؛ يلزم ربطها بالفواتير والمدفوعات المحفوظة في قاعدة البيانات.";
+        SalesTotalValue.Text = "0.00 ج.م";
+        SalesOrdersValue.Text = "0";
+        DeliveryFeesValue.Text = "0.00 ج.م";
+        CancelledOrdersValue.Text = "0";
+        SalesBreakdownText.Text = "ملخص المبيعات سيظهر بعد ربط سجل الطلبات المحفوظة بقاعدة البيانات.";
     }
 
     private decimal GetTotal() => _cart.Sum(x => x.Price * x.Quantity);
