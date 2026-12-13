@@ -147,20 +147,23 @@ public partial class SalesPage
 
     private void HallCash_Click(object sender, RoutedEventArgs e) => HallAction_Click(sender, e);
 
-    private async Task RefreshActiveHallOrderAsync(TableSummaryDto table)
+    private async Task<bool> RefreshActiveHallOrderAsync(TableSummaryDto table)
     {
         try
         {
             using var response = await ApiSession.Client.GetAsync($"api/pos/tables/{table.Id}/active-order");
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                _orders.Remove(_orders.FirstOrDefault(o => o.TableId == table.Id && o.Type == "صالة")!);
-                return;
+                var staleOrder = _orders.FirstOrDefault(o => o.TableId == table.Id && o.Type == "صالة");
+                if (staleOrder is not null) _orders.Remove(staleOrder);
+                UpdateOpenTablesAmount();
+                return false;
             }
             response.EnsureSuccessStatusCode();
             var order = await response.Content.ReadFromJsonAsync<DbOrderDto>();
-            if (order is null) return;
-            _orders.Remove(_orders.FirstOrDefault(o => o.TableId == table.Id && o.Type == "صالة")!);
+            if (order is null) return false;
+            var staleOrder = _orders.FirstOrDefault(o => o.TableId == table.Id && o.Type == "صالة");
+            if (staleOrder is not null) _orders.Remove(staleOrder);
             _orders.Add(new OrderListRow
             {
                 Number = $"#{order.Number:0000}", OrderId = order.Id, TableId = order.TableId, Type = "صالة",
@@ -175,10 +178,13 @@ public partial class SalesPage
                 DatabaseItems = order.Items, Notes = order.Notes, CreatedAt = order.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
                 CreatedAtLocal = order.CreatedAt.ToLocalTime()
             });
+            UpdateOpenTablesAmount();
+            return true;
         }
         catch (Exception ex)
         {
             MessageBox.Show("تعذر تحميل طلب الطاولة مباشرة من قاعدة البيانات: " + ex.Message, "الصالة", MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
         }
     }
 
