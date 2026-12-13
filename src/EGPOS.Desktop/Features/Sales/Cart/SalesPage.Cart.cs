@@ -283,7 +283,7 @@ public partial class SalesPage
             Discount = _discountAmount,
             DeliveryFee = _orderMode == "الدليفري" ? _deliveryFee : 0,
             Payment = _paymentMode,
-            Items = _cart.Select(i => (i.Name, i.Quantity, i.Price, i.Note)).ToList()
+            Items = _cart.Select(i => (i.Name, i.Quantity, i.Price, Note: (string?)i.Note)).ToList()
         };
 
         await LoadDatabaseOrdersAsync();
