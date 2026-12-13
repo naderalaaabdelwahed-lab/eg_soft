@@ -2,9 +2,11 @@ name: .NET build
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - "refactor/**"
   pull_request:
-    branches: [ main ]
+    branches:
+      - feat/egsoft-takeaway-delivery-orders
   workflow_dispatch:
 
 permissions:
