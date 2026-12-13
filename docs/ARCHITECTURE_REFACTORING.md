@@ -101,5 +101,9 @@ src/
 
 ## Current refactoring slice
 - Hall-related methods have been moved unchanged into Features/Sales/Hall/SalesPage.Hall.cs.
-- The original XAML page and partial class remain in place, so event wiring and existing runtime behavior are preserved.
-- No business logic or database schema was intentionally changed in this extraction.
+- Takeaway and delivery list, customer lookup/suggestion, address selection, and remote-order editing workflows have been moved into Features/Sales/RemoteOrders/SalesPage.RemoteOrders.cs.
+- Menu loading, product filtering, cart editing, discounts, payment selection, and checkout have been moved into Features/Sales/Cart/SalesPage.Cart.cs.
+- Order history, order editing, detail display, and receipt printing have been moved into Features/Sales/Orders/SalesPage.Orders.cs.
+- Sales summary loading has been moved into Features/Sales/Reporting/SalesPage.Reporting.cs.
+- The original XAML page remains in place and the code-behind remains a partial SalesPage class, preserving existing event-handler names and XAML wiring.
+- These are code-organization changes; no business rules, endpoints, or database schema were intentionally changed.
