@@ -226,6 +226,12 @@ public partial class SalesPage
     private async void Checkout_Click(object sender, RoutedEventArgs e)
     {
         if (_cart.Count == 0) { MessageBox.Show("أضف صنفًا واحدًا على الأقل قبل حفظ الطلب."); return; }
+        if (_orderMode == "الصالة" && _selectedHallTable is null)
+        {
+            MessageBox.Show("اختار طاولة الصالة أولًا قبل حفظ الطلب.", "طلب الصالة", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         var orderType = _orderMode == "الصالة" ? "dine_in" : _orderMode == "الدليفري" ? "delivery" : "takeaway";
         var customerName = DeliveryCustomerBox?.Text?.Trim();
         var phone = DeliveryPhoneBox?.Text?.Trim();
